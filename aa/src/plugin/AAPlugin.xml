@@ -25,7 +25,7 @@
       <raDataRequestModel id="231" modelType="mmi.language" />
     </models>
     <hmiStates>
-      <hmiState id="10" text="Android Auto">
+      <hmiState id="10" text="Android Auto · SR译">
         <components>
           <button id="11" action="181" text="连接" model="240" />
           <button id="15" action="187" text="断开连接" model="241" />

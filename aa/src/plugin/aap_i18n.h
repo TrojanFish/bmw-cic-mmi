@@ -113,6 +113,8 @@ static const AapText kAapTexts[] = {
  {{"AA: session active", "AA: sesión activa", "AA: Sitzung aktiv", "AA : session active", "AA: sessione attiva", "AA: sessie actief", "AA: sessão ativa", "AA: 会话运行中"}},
  {{"AA: AOA accessory detected", "AA: accesorio AOA detectado", "AA: AOA-Zubehoer erkannt", "AA : accessoire AOA détecté", "AA: accessorio AOA rilevato", "AA: AOA-accessoire gevonden", "AA: acessório AOA detetado", "AA: 已检测到 AOA 配件"}},
  {{"AA: phone detected, switching to AOA", "AA: móvil detectado, cambiando a AOA", "AA: Telefon erkannt, wechsle zu AOA", "AA : téléphone détecté, passage en AOA", "AA: telefono rilevato, passaggio ad AOA", "AA: telefoon gevonden, overschakelen naar AOA", "AA: telemóvel detetado, a mudar para AOA", "AA: 已检测到手机，正在切换至 AOA"}},
+ {{"AA: VERSION_REQUEST", "AA: VERSION_REQUEST", "AA: VERSION_REQUEST", "AA: VERSION_REQUEST", "AA: VERSION_REQUEST", "AA: VERSION_REQUEST", "AA: VERSION_REQUEST", "AA: 正在协商版本"}},
+ {{"AA: TLS handshake", "AA: TLS handshake", "AA: TLS handshake", "AA: TLS handshake", "AA: TLS handshake", "AA: TLS handshake", "AA: TLS handshake", "AA: 正在进行 TLS 握手"}},
 };
 
 static int aap_streq(const char* a, const char* b) {

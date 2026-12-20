@@ -25,6 +25,20 @@ import {
   filterHmiBuilds,
   getCicCodingChecklist,
 } from './compatibility';
+import {
+  AA_TEXT_ENTRIES,
+  CPL_STATUS_ENTRIES,
+} from './cicI18nData';
+import {
+  INITIAL_CIC_STATE,
+  activateMenuItem,
+  formatAaScreenLine,
+  formatCplSettingsLine,
+  goBackScreen,
+  rotateFocus,
+  translateAaText,
+  translateCplStatus,
+} from './cicSimulator';
 
 test('transformCicScript matches aa/tools/encdec_sh.py golden vector byte-for-byte', () => {
   const input = new TextEncoder().encode('#!/bin/ksh\n');
@@ -114,4 +128,30 @@ test('HmiMain compatibility filters and MIC_OVER_MOST coding checklist work accu
   assert.equal(directChecklist.find((c) => c.parameter === 'MIC_OVER_MOST')?.value, 'nicht_aktiv');
   const mostChecklist = getCicCodingChecklist('most');
   assert.equal(mostChecklist.find((c) => c.parameter === 'MIC_OVER_MOST')?.value, 'aktiv');
+});
+
+test('CIC menu simulator tracks exact CarPlay 2026.12.16 and AA 1.1.2 Chinese translations', () => {
+  assert.equal(CPL_STATUS_ENTRIES.length, 92);
+  assert.equal(AA_TEXT_ENTRIES.length, 84);
+  assert.equal(formatCplSettingsLine(INITIAL_CIC_STATE), '自动:开 日志:关');
+  assert.equal(translateCplStatus('CPL_MSG_NOTE_DECODER_NO_START', 'zh'), '无声音: 解码器未启动');
+  assert.equal(translateCplStatus('CPL_MSG_NOTE_DECODER_NO_START', 'en'), 'No sound: decoder did not start');
+
+  // Toggle CarPlay logging button (index 3)
+  let s = activateMenuItem(INITIAL_CIC_STATE, 3);
+  assert.equal(s.cplLogs, true);
+  assert.equal(formatCplSettingsLine(s), '自动:开 日志:开');
+  assert.equal(translateCplStatus(s.cplStatusKey, 'zh'), '日志已开启');
+
+  // Navigate back to Multimedia, rotate to Android Auto, open it, cycle Zoom Mode
+  s = goBackScreen(s);
+  assert.equal(s.screen, 'multimedia');
+  s = rotateFocus(s, 1);
+  s = activateMenuItem(s);
+  assert.equal(s.screen, 'android-auto');
+  assert.equal(formatAaScreenLine(s), '画面: 标准 | 蓝牙音频 | 自动');
+  s = activateMenuItem(s, 2); // Zoom Mode -> Centred
+  assert.equal(formatAaScreenLine(s), '画面: 居中 | 蓝牙音频 | 自动');
+  assert.equal(translateAaText('stage 4/7: video', 'zh'), '阶段 4/7: video');
+  assert.equal(translateAaText('AA: TLS handshake', 'zh'), 'AA: 正在进行 TLS 握手');
 });

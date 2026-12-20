@@ -22,7 +22,7 @@
       <raDataRequestModel id="431" modelType="mmi.language" />
     </models>
     <hmiStates>
-      <hmiState id="20" text="Apple CarPlay">
+      <hmiState id="20" text="Apple CarPlay · SR译">
         <components>
           <button id="21" action="381" text="连接" model="440" />
           <button id="22" action="387" text="断开连接" model="441" />
