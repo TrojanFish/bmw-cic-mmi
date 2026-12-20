@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ChevronDown,
   Cpu,
   FileCode2,
   Lock,
@@ -38,7 +39,7 @@ interface NavItem {
   icon: typeof Cpu;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const PRIMARY_NAV_ITEMS: NavItem[] = [
   {
     id: 'cic-preview',
     label: '车机预览与汉化',
@@ -47,38 +48,44 @@ const NAV_ITEMS: NavItem[] = [
     icon: Tv,
   },
   {
+    id: 'carplay',
+    label: 'CarPlay U盘配置',
+    breadcrumb: 'CarPlay CPLSET U 盘配置生成',
+    subtitle: '配置 iDrive / 方向盘按键映射、帧率上限以及开关文件，自动同步打入汉化 ZIP。',
+    icon: Sliders,
+  },
+  {
     id: 'compatibility',
     label: '固件兼容与刷写',
     breadcrumb: 'HmiMain 固件兼容与编码清单',
     subtitle: '查看支持的 HmiMain 固件版本、DM642 DSP 镜像及 CIC 必备编码（REMOTE_HMI / SVS）。',
     icon: Cpu,
   },
+];
+
+const ADVANCED_NAV_ITEMS: NavItem[] = [
   {
     id: 'android-auto',
     label: 'Android Auto 画面',
     breadcrumb: 'Android Auto 画面几何模拟',
-    subtitle: '模拟 1280×480 宽屏缩放比例并生成 geom.txt、video.txt 与 vlead_ms.txt。',
+    subtitle: '仅适用于 Android Auto：模拟 1280×480 宽屏缩放比例并生成 geom.txt、video.txt 与 vlead_ms.txt。',
     icon: Monitor,
-  },
-  {
-    id: 'carplay',
-    label: 'CarPlay U盘配置',
-    breadcrumb: 'CarPlay CPLSET U 盘配置生成',
-    subtitle: '配置 iDrive / 方向盘按键映射、帧率上限以及开关文件。',
-    icon: Sliders,
   },
   {
     id: 'codec',
     label: '脚本加解密',
     breadcrumb: 'CIC copie_scr.sh 加解密工具',
-    subtitle: '加密明文 ksh 安装脚本或解密 CIC U 盘启动脚本（PRNG 0x001BE3AC）。',
+    subtitle: '仅进阶排障使用：加密明文 ksh 安装脚本或解密 CIC U 盘启动脚本（PRNG 0x001BE3AC）。',
     icon: FileCode2,
   },
 ];
 
+const ALL_NAV_ITEMS: NavItem[] = [...PRIMARY_NAV_ITEMS, ...ADVANCED_NAV_ITEMS];
+
 export function App() {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('cic-preview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [customI18n, setCustomI18n] = useState<CplCustomI18n>(() => loadCustomI18nDraft());
   const [cplStickConfig, setCplStickConfig] = useState<CplStickConfig>(() => loadCplStickConfig());
 
@@ -90,11 +97,15 @@ export function App() {
     saveCplStickConfig(cplStickConfig);
   }, [cplStickConfig]);
 
-  const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+  const currentNav = ALL_NAV_ITEMS.find((item) => item.id === activeTab) ?? PRIMARY_NAV_ITEMS[0];
+  const isAdvancedActive = ADVANCED_NAV_ITEMS.some((item) => item.id === activeTab);
 
   const handleSelectTab = (id: WorkbenchTab) => {
     setActiveTab(id);
     setMobileNavOpen(false);
+    if (ADVANCED_NAV_ITEMS.some((item) => item.id === id)) {
+      setAdvancedOpen(true);
+    }
   };
 
   const handleResetCustomI18n = () => {
@@ -136,7 +147,7 @@ export function App() {
           </div>
 
           <nav className="p-4 space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {PRIMARY_NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
@@ -156,6 +167,47 @@ export function App() {
                 </button>
               );
             })}
+
+            <div className="pt-3 mt-3 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => setAdvancedOpen((prev) => !prev)}
+                aria-expanded={advancedOpen || isAdvancedActive}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors cursor-pointer"
+              >
+                <span>高级工具</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    advancedOpen || isAdvancedActive ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {(advancedOpen || isAdvancedActive) && (
+                <div className="mt-1 space-y-1 pl-1">
+                  {ADVANCED_NAV_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleSelectTab(item.id)}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
+                          isActive
+                            ? 'bg-[#1C69D4]/10 text-[#1C69D4]'
+                            : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
         </div>
 

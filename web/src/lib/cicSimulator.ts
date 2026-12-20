@@ -4,7 +4,7 @@ import {
   CPL_WORDS,
   type I18nEntry,
 } from './cicI18nData';
-import type { CplCustomI18n } from './zipPatcher';
+import { ensureMenuTranslatorPrefix, type CplCustomI18n } from './zipPatcher';
 
 export type CicLang = 'zh' | 'en';
 export type CicScreen = 'multimedia' | 'carplay' | 'android-auto';
@@ -111,9 +111,10 @@ export function formatCplSettingsLine(
   custom?: CplCustomI18n,
 ): string {
   const w = state.lang === 'zh' && custom ? custom.words : CPL_WORDS[state.lang];
+  const autoPrefix = state.lang === 'zh' ? ensureMenuTranslatorPrefix(w.setAuto) : w.setAuto;
   const autoWord = w[state.cplAutoState];
   const logWord = state.cplLogs ? w.on : w.off;
-  return `${w.setAuto}${autoWord}${w.setLog}${logWord}`;
+  return `${autoPrefix}${autoWord}${w.setLog}${logWord}`;
 }
 
 export function formatAaScreenLine(state: CicSimState): string {

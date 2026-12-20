@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
+  AlertTriangle,
   Bluetooth,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CornerDownLeft,
@@ -80,6 +82,12 @@ export function CicMenuPreview({
   const [sim, setSim] = useState<CicSimState>(INITIAL_CIC_STATE);
   const [dictSource, setDictSource] = useState<'carplay' | 'android-auto'>('carplay');
   const [subTab, setSubTab] = useState<WorkbenchSubTab>('statuses');
+  const workbenchRef = useRef<HTMLDivElement | null>(null);
+
+  const jumpToWorkbench = (tab: WorkbenchSubTab) => {
+    setSubTab(tab);
+    workbenchRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   // ZIP package state lives here so the action bar & bottom workbench stay in sync
   const [inspect, setInspect] = useState<ZipInspectResult | null>(null);
@@ -241,9 +249,160 @@ export function CicMenuPreview({
     sim.lang,
   );
 
+  const step1Ready = Boolean(inspect && inspect.trMatchedCount > 0);
+  const step1AllMatched = Boolean(inspect && inspect.trMatchedCount === inspect.trTotalCount);
+
   return (
     <div className="space-y-5">
-      {/* Top Control Strip */}
+      {/* Guided 3-Step Workflow Bar */}
+      <div className="bg-white border border-gray-200 rounded-xl p-4 grid grid-cols-1 lg:grid-cols-3 gap-3">
+        {/* Step 1: Load Upstream ZIP */}
+        <div
+          className={`p-3.5 rounded-lg border flex flex-col justify-between gap-2.5 ${
+            step1Ready && !step1AllMatched
+              ? 'border-amber-200 bg-amber-50/50'
+              : step1Ready
+                ? 'border-green-200 bg-green-50/40'
+                : 'border-[#1C69D4]/30 bg-[#1C69D4]/[0.03]'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900">
+                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#1C69D4] text-white text-[11px] font-bold shrink-0">
+                  1
+                </span>
+                <span>导入上游 ZIP</span>
+              </div>
+              <div className="mt-1.5 text-xs font-mono text-gray-800 truncate" title={inspect?.filename}>
+                {inspect ? inspect.filename : loadingZip ? '正在解析内置包...' : '尚未载入'}
+              </div>
+              {inspect && (
+                <div className={`mt-0.5 text-[11px] flex items-center gap-1 ${step1AllMatched ? 'text-green-700' : 'text-amber-700'}`}>
+                  {step1AllMatched ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    匹配 {inspect.trMatchedCount}/{inspect.trTotalCount} 条词条
+                    {!step1AllMatched ? '（新版可能含改动）' : ''}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] whitespace-nowrap cursor-pointer">
+              <Upload className="w-3.5 h-3.5" />
+              上传新 ZIP
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                onChange={(e) => void handleUploadZip(e)}
+                className="sr-only"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => void loadBuiltinZip()}
+              disabled={loadingZip}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            >
+              <PackageOpen className="w-3.5 h-3.5" />
+              用内置包
+            </button>
+          </div>
+        </div>
+
+        {/* Step 2: Customize & Preview */}
+        <div className="p-3.5 rounded-lg border border-gray-200 bg-gray-50/60 flex flex-col justify-between gap-2.5">
+          <div>
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-900 text-white text-[11px] font-bold shrink-0">
+                2
+              </span>
+              <span>选风格 / 微调并预览</span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-gray-600 leading-relaxed">
+              上方实时查看车机屏效果；下方可一键切换文案风格、修改词条或标题。
+              {overrideStats.total > 0 && (
+                <span className="ml-1 font-medium text-[#1C69D4]">已自定义 {overrideStats.total} 项。</span>
+              )}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => jumpToWorkbench('statuses')}
+              className="px-2.5 py-1.5 text-xs font-medium text-gray-800 bg-white border border-gray-300 rounded-lg hover:border-[#1C69D4] hover:text-[#1C69D4] whitespace-nowrap cursor-pointer"
+            >
+              改词条与预设
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpToWorkbench('words')}
+              className="px-2.5 py-1.5 text-xs font-medium text-gray-800 bg-white border border-gray-300 rounded-lg hover:border-[#1C69D4] hover:text-[#1C69D4] whitespace-nowrap cursor-pointer"
+            >
+              改标题与按键
+            </button>
+            <button
+              type="button"
+              onClick={onOpenCarPlayStick}
+              className="px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:border-[#1C69D4] hover:text-[#1C69D4] whitespace-nowrap cursor-pointer"
+            >
+              U盘配置 ({cplStickFiles.length})
+            </button>
+          </div>
+        </div>
+
+        {/* Step 3: Validate & Export */}
+        <div className="p-3.5 rounded-lg border border-gray-200 bg-gray-50/60 flex flex-col justify-between gap-2.5">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-900">
+                <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-900 text-white text-[11px] font-bold shrink-0">
+                  3
+                </span>
+                <span>校验并下载汉化包</span>
+              </div>
+              <span
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-white border border-gray-200 text-[11px] text-gray-600 font-medium select-none"
+                title="固定签名，无法通过页面修改"
+              >
+                <Lock className="w-3 h-3 text-gray-400" />
+                {APP_SIGNATURE}
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-gray-600 leading-relaxed">
+              自动同步 <span className="font-mono">CPLSET/</span>、写入 <span className="font-mono">SIGNATURE.txt</span> 与 <span className="font-mono">安装说明.txt</span>。
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleBuildAndDownload(true)}
+              disabled={!inspect || packing || hasHardOverflow}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {packing ? '打包中...' : '打包下载汉化 ZIP'}
+            </button>
+            <button
+              type="button"
+              onClick={() => jumpToWorkbench('package')}
+              className="px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 whitespace-nowrap cursor-pointer"
+            >
+              查看校验报告
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Screen Selector Strip */}
       <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="CIC 车机页面切换">
           {(
@@ -755,64 +914,21 @@ export function CicMenuPreview({
         </div>
       </div>
 
-      {/* Compact ZIP Package Action Bar (Always visible between preview & editor) */}
-      <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
+      {/* Anchor + Compact Divider Summary before Editor Panel */}
+      <div
+        ref={workbenchRef}
+        className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 px-1 pt-1 text-xs text-gray-500"
+      >
+        <div className="flex items-center gap-2">
           <FileArchive className="w-4 h-4 text-[#1C69D4] shrink-0" />
-          <span className="font-mono font-semibold text-gray-900 truncate">
-            {inspect ? inspect.filename : loadingZip ? '正在解析内置安装包...' : '未载入 ZIP'}
-          </span>
-          {inspect && (
-            <span className="text-gray-500 font-mono text-[11px]">
-              匹配 {inspect.trMatchedCount}/{inspect.trTotalCount} · 按键槽 {wordsReport.copiesFitted}/8 · 含 CPLSET ({cplStickFiles.length})
-            </span>
-          )}
-          {overrideStats.total > 0 && (
-            <span className="text-[#1C69D4] bg-[#1C69D4]/10 px-2 py-0.5 rounded font-medium">
-              已自定义 {overrideStats.total} 项
-            </span>
-          )}
-          <span
-            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-700 font-medium select-none"
-            title="固定签名，无法通过页面修改，导出 ZIP 时自动写入"
-          >
-            <Lock className="w-3 h-3 text-gray-500" />
-            {APP_SIGNATURE}
-          </span>
+          <span className="font-semibold text-gray-800">词条与打包工作区</span>
+          <span className="hidden sm:inline text-gray-400">· 点击或修改任意词条会实时投屏至上方车机屏</span>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void loadBuiltinZip()}
-            disabled={loadingZip}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
-          >
-            <PackageOpen className="w-3.5 h-3.5" />
-            内置包
-          </button>
-
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 whitespace-nowrap cursor-pointer">
-            <Upload className="w-3.5 h-3.5" />
-            上传 ZIP
-            <input
-              type="file"
-              accept=".zip,application/zip"
-              onChange={(e) => void handleUploadZip(e)}
-              className="sr-only"
-            />
-          </label>
-
-          <button
-            type="button"
-            onClick={() => void handleBuildAndDownload(true)}
-            disabled={!inspect || packing || hasHardOverflow}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            {packing ? '打包中...' : '打包下载汉化 ZIP'}
-          </button>
-        </div>
+        {inspect && (
+          <span className="font-mono text-[11px]">
+            按键槽 {wordsReport.copiesFitted}/8 · 状态匹配 {inspect.trMatchedCount}/{inspect.trTotalCount} · 含 CPLSET ({cplStickFiles.length})
+          </span>
+        )}
       </div>
 
       {/* Unified Editable Localization Dictionary & ZIP Patcher Panel */}

@@ -148,14 +148,14 @@ test('HmiMain compatibility filters and MIC_OVER_MOST coding checklist work accu
 test('CIC menu simulator tracks exact CarPlay 2026.12.16 and AA 1.1.2 Chinese translations', () => {
   assert.equal(CPL_STATUS_ENTRIES.length, 92);
   assert.equal(AA_TEXT_ENTRIES.length, 84);
-  assert.equal(formatCplSettingsLine(INITIAL_CIC_STATE), '自动:开 日志:关');
+  assert.equal(formatCplSettingsLine(INITIAL_CIC_STATE), 'SR翻译 · 自动:开 日志:关');
   assert.equal(translateCplStatus('CPL_MSG_NOTE_DECODER_NO_START', 'zh'), '无声音: 解码器未启动');
   assert.equal(translateCplStatus('CPL_MSG_NOTE_DECODER_NO_START', 'en'), 'No sound: decoder did not start');
 
   // Toggle CarPlay logging button (index 3)
   let s = activateMenuItem(INITIAL_CIC_STATE, 3);
   assert.equal(s.cplLogs, true);
-  assert.equal(formatCplSettingsLine(s), '自动:开 日志:开');
+  assert.equal(formatCplSettingsLine(s), 'SR翻译 · 自动:开 日志:开');
   assert.equal(translateCplStatus(s.cplStatusKey, 'zh'), '日志已开启');
 
   // Navigate back to Multimedia, rotate to Android Auto, open it, cycle Zoom Mode
@@ -212,10 +212,12 @@ test('zipPatcher localizes real cic_install-2026.12.16.zip with exact ELF size p
   assert.equal(outCp.byteLength, inspect.cpSo.size);
   assert.equal(outLib.byteLength, inspect.libSo.size);
 
-  // Custom strings present in patched binaries and XML
+  // Custom strings & locked translator prefix present in patched binaries and XML
   const enc = new TextEncoder();
   assert.ok(findSubarray(outCp, enc.encode('立即连接|')) !== -1);
   assert.ok(findSubarray(outLib, enc.encode('立即连接|')) !== -1);
+  assert.ok(findSubarray(outCp, enc.encode('SR翻译 · 自动:')) !== -1);
+  assert.ok(findSubarray(outLib, enc.encode('SR翻译 · 自动:')) !== -1);
   assert.ok(findSubarray(outLib, enc.encode('CarPlay 畅连中')) !== -1);
   assert.ok(outXml.includes('text="苹果 CarPlay"'));
   assert.ok(outXml.includes('text="立即连接"'));
@@ -284,7 +286,15 @@ test('patchZipPackage bundles CPLSET config files and removes stale toggle flags
   assert.equal(result.signature, '抖音SR');
   const sigText = await outZip.file('SIGNATURE.txt')!.async('text');
   assert.ok(sigText.includes('抖音SR'));
+  const guideText = await outZip.file('安装说明.txt')!.async('text');
+  assert.ok(guideText.includes('抖音SR'));
+  assert.ok(guideText.includes('REMOTE_HMI'));
+  assert.ok(guideText.includes('SVS'));
+  assert.ok(guideText.includes('MIC_OVER_MOST'));
+  assert.ok(guideText.includes('30 fps'));
+  assert.ok(guideText.includes('已启用 (nosvs.on)'));
   assert.ok(result.fileReports.some((r) => r.path === 'SIGNATURE.txt' && r.status === 'patched'));
+  assert.ok(result.fileReports.some((r) => r.path === '安装说明.txt' && r.status === 'patched'));
   assert.ok(result.fileReports.some((r) => r.path === 'CPLSET/*' && r.status === 'patched'));
 });
 

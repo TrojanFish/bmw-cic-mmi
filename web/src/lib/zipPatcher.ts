@@ -2,7 +2,14 @@ import JSZip from 'jszip';
 import { CPL_STATUS_ENTRIES, CPL_WORDS } from './cicI18nData';
 import { ORIG_CPL_TR_BY_ID, ORIG_CPL_WORDS_BLOCK } from './cplOrigTrData';
 import type { CplStickFile } from './cplConfig';
-import { APP_SIGNATURE, SIGNATURE_FILE_PATH, buildSignatureFileContent } from './signature';
+import {
+  APP_SIGNATURE,
+  INSTALL_GUIDE_FILE_PATH,
+  MENU_TRANSLATOR_PREFIX,
+  SIGNATURE_FILE_PATH,
+  buildInstallGuideContent,
+  buildSignatureFileContent,
+} from './signature';
 
 export const CPL_WORD_KEYS = [
   'connect',
@@ -228,11 +235,21 @@ export interface WordsPayloadResult {
   payload: Uint8Array;
 }
 
+export function ensureMenuTranslatorPrefix(setAutoText: string): string {
+  const cleaned = sanitizePipeToken(setAutoText);
+  if (cleaned.startsWith(MENU_TRANSLATOR_PREFIX)) return cleaned;
+  return `${MENU_TRANSLATOR_PREFIX}${cleaned}`;
+}
+
 export function buildCplWordsPayload(
   words: Record<CplWordKey, string>,
   capacityBytes = CPL_WORDS_BUFFER_BYTES,
 ): WordsPayloadResult {
-  const line = CPL_WORD_KEYS.map((k) => sanitizePipeToken(words[k] ?? '')).join('|');
+  const line = CPL_WORD_KEYS.map((k) =>
+    k === 'setAuto'
+      ? ensureMenuTranslatorPrefix(words[k] ?? '')
+      : sanitizePipeToken(words[k] ?? ''),
+  ).join('|');
   const lineWithNl = `${line}\n`;
   const lineBytes = utf8ByteLength(lineWithNl);
   const payload = new Uint8Array(capacityBytes); // zero-filled
@@ -772,7 +789,11 @@ export async function patchZipPackage(
     });
   }
 
-  // 5. Always embed immutable signature file ('抖音SR'), non-editable via UI
+  const resolvedOutputName = (outputFilename?.trim() || suggestPatchedZipName(inspect.filename)).endsWith('.zip')
+    ? (outputFilename?.trim() || suggestPatchedZipName(inspect.filename))
+    : `${outputFilename?.trim()}.zip`;
+
+  // 5. Always embed immutable signature file ('抖音SR') and Chinese install guide TXT
   const sigContent = buildSignatureFileContent(inspect.filename);
   const sigBytes = utf8ByteLength(sigContent);
   zip.file(SIGNATURE_FILE_PATH, sigContent);
@@ -784,6 +805,25 @@ export async function patchZipPackage(
     afterBytes: sigBytes,
   });
 
+  const guideContent = buildInstallGuideContent({
+    sourceFilename: inspect.filename,
+    outputFilename: resolvedOutputName,
+    pluginTitle: custom.pluginTitle || DEFAULT_PLUGIN_TITLE,
+    trPatchedCount,
+    trTotalCount: inspect.trTotalCount,
+    forceLangChannel: custom.forceLangChannel,
+    cplStickFiles,
+  });
+  const guideBytes = utf8ByteLength(guideContent);
+  zip.file(INSTALL_GUIDE_FILE_PATH, guideContent);
+  fileReports.push({
+    path: INSTALL_GUIDE_FILE_PATH,
+    status: 'patched',
+    detail: `中文安装说明（含编码清单、CPLSET 摘要与签名 ${APP_SIGNATURE}）`,
+    beforeBytes: 0,
+    afterBytes: guideBytes,
+  });
+
   const outputBytes = await zip.generateAsync({
     type: 'uint8array',
     compression: 'DEFLATE',
@@ -791,9 +831,7 @@ export async function patchZipPackage(
   });
 
   return {
-    outputFilename: (outputFilename?.trim() || suggestPatchedZipName(inspect.filename)).endsWith('.zip')
-      ? (outputFilename?.trim() || suggestPatchedZipName(inspect.filename))
-      : `${outputFilename?.trim()}.zip`,
+    outputFilename: resolvedOutputName,
     outputBytes,
     wordsReport,
     trPatchedCount,

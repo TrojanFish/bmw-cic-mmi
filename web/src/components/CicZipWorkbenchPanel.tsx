@@ -31,7 +31,12 @@ import {
   parseCustomI18nJson,
 } from '../lib/i18nPresets';
 import { downloadTextFile } from '../utils/download';
-import { APP_SIGNATURE, SIGNATURE_FILE_PATH } from '../lib/signature';
+import {
+  APP_SIGNATURE,
+  INSTALL_GUIDE_FILE_PATH,
+  MENU_TRANSLATOR_PREFIX,
+  SIGNATURE_FILE_PATH,
+} from '../lib/signature';
 import type { CplStickConfig } from '../lib/cplConfig';
 import type { CicScreen } from '../lib/cicSimulator';
 
@@ -710,13 +715,32 @@ export function CicZipWorkbenchPanel({
                           </button>
                         )}
                       </div>
-                      <input
-                        id={`word-${meta.key}`}
-                        type="text"
-                        value={customI18n.words[meta.key]}
-                        onChange={(e) => updateWord(meta.key, e.target.value)}
-                        className="w-full px-3 py-1.5 text-sm bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
-                      />
+                      {meta.key === 'setAuto' ? (
+                        <div className="flex items-stretch rounded-md border border-gray-300 bg-white overflow-hidden focus-within:ring-2 focus-within:ring-[#1C69D4]/25 focus-within:border-[#1C69D4]">
+                          <span
+                            className="inline-flex items-center gap-1 px-2.5 text-xs font-medium text-gray-600 bg-gray-100 border-r border-gray-200 whitespace-nowrap select-none"
+                            title="固定菜单译者署名，不可通过页面修改"
+                          >
+                            <Lock className="w-3 h-3 text-gray-400" />
+                            {MENU_TRANSLATOR_PREFIX}
+                          </span>
+                          <input
+                            id={`word-${meta.key}`}
+                            type="text"
+                            value={customI18n.words[meta.key]}
+                            onChange={(e) => updateWord(meta.key, e.target.value)}
+                            className="flex-1 min-w-0 px-2.5 py-1.5 text-sm bg-white focus:outline-none"
+                          />
+                        </div>
+                      ) : (
+                        <input
+                          id={`word-${meta.key}`}
+                          type="text"
+                          value={customI18n.words[meta.key]}
+                          onChange={(e) => updateWord(meta.key, e.target.value)}
+                          className="w-full px-3 py-1.5 text-sm bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
+                        />
+                      )}
                       <div className="mt-1 text-[11px] text-gray-400 flex items-center justify-between">
                         <span>{meta.note}</span>
                         <span className="font-mono">{JSON.stringify(meta.en)}</span>
@@ -890,7 +914,7 @@ export function CicZipWorkbenchPanel({
                         固定签名：<span className="tracking-wide">{APP_SIGNATURE}</span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-gray-600">
-                        已锁定，页面不可修改；每次导出 ZIP 都会自动写入 <span className="font-mono">{SIGNATURE_FILE_PATH}</span>。
+                        已锁定，页面不可修改；每次导出 ZIP 都会自动写入 <span className="font-mono">{SIGNATURE_FILE_PATH}</span> 和 <span className="font-mono">{INSTALL_GUIDE_FILE_PATH}</span>。
                       </p>
                     </div>
                   </div>
