@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Cpu,
   FileCode2,
@@ -13,6 +13,13 @@ import { CompatibilityView } from './components/CompatibilityView';
 import { AaGeometryView } from './components/AaGeometryView';
 import { CarPlayStickView } from './components/CarPlayStickView';
 import { ScriptCodecView } from './components/ScriptCodecView';
+import {
+  clearCustomI18nDraft,
+  createDefaultCustomI18n,
+  loadCustomI18nDraft,
+  saveCustomI18nDraft,
+  type CplCustomI18n,
+} from './lib/zipPatcher';
 
 type WorkbenchTab = 'cic-preview' | 'compatibility' | 'android-auto' | 'carplay' | 'codec';
 
@@ -27,9 +34,9 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   {
     id: 'cic-preview',
-    label: '车机菜单预览',
-    breadcrumb: 'BMW CIC 车机汉化效果预览',
-    subtitle: '模拟宝马 CIC HIGH (1280×480) 原厂 iDrive 菜单界面，实时预览 CarPlay 2026.12.16 与 Android Auto 1.1.2 汉化效果。',
+    label: '车机预览与汉化',
+    breadcrumb: 'BMW CIC 车机预览与汉化打包',
+    subtitle: '模拟宝马 CIC HIGH (1280×480) 原厂 iDrive 界面，直接在屏下客制化词条并打包汉化版 cic_install-*.zip。',
     icon: Tv,
   },
   {
@@ -65,12 +72,22 @@ const NAV_ITEMS: NavItem[] = [
 export function App() {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('cic-preview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [customI18n, setCustomI18n] = useState<CplCustomI18n>(() => loadCustomI18nDraft());
+
+  useEffect(() => {
+    saveCustomI18nDraft(customI18n);
+  }, [customI18n]);
 
   const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
 
   const handleSelectTab = (id: WorkbenchTab) => {
     setActiveTab(id);
     setMobileNavOpen(false);
+  };
+
+  const handleResetCustomI18n = () => {
+    clearCustomI18nDraft();
+    setCustomI18n(createDefaultCustomI18n());
   };
 
   return (
@@ -123,7 +140,7 @@ export function App() {
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </button>
               );
             })}
@@ -193,7 +210,13 @@ export function App() {
             <p className="mt-1 text-sm text-gray-600">{currentNav.subtitle}</p>
           </div>
 
-          {activeTab === 'cic-preview' && <CicMenuPreview />}
+          {activeTab === 'cic-preview' && (
+            <CicMenuPreview
+              customI18n={customI18n}
+              onChangeCustomI18n={setCustomI18n}
+              onResetCustom={handleResetCustomI18n}
+            />
+          )}
           {activeTab === 'compatibility' && <CompatibilityView />}
           {activeTab === 'android-auto' && <AaGeometryView />}
           {activeTab === 'carplay' && <CarPlayStickView />}

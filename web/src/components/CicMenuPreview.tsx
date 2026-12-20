@@ -1,29 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import {
   Bluetooth,
   ChevronLeft,
   ChevronRight,
   CornerDownLeft,
   Disc3,
+  Download,
+  FileArchive,
   Globe,
   Home,
   LayoutPanelLeft,
+  PackageOpen,
   Radio,
   RotateCcw,
   RotateCw,
-  Search,
   Signal,
   Smartphone,
+  Upload,
   Usb,
   Volume2,
   Wifi,
 } from 'lucide-react';
-import {
-  AA_TEXT_ENTRIES,
-  AA_VERSION,
-  CPL_STATUS_ENTRIES,
-  CPL_VERSION,
-} from '../lib/cicI18nData';
+import { AA_VERSION, CPL_VERSION } from '../lib/cicI18nData';
 import {
   AA_ZOOM_MODES,
   CPL_AUTO_STATES,
@@ -41,25 +39,144 @@ import {
   type CicSimState,
   type CplAutoState,
 } from '../lib/cicSimulator';
+import {
+  CPL_WORDS_BUFFER_BYTES,
+  buildCplTrPayload,
+  buildCplWordsPayload,
+  countCustomOverrides,
+  getOrigTrByteLimit,
+  inspectZipPackage,
+  patchZipPackage,
+  suggestPatchedZipName,
+  type CplCustomI18n,
+  type ZipInspectResult,
+  type ZipPatchResult,
+} from '../lib/zipPatcher';
+import { CPL_STATUS_ENTRIES } from '../lib/cicI18nData';
+import { downloadBinaryFile } from '../utils/download';
+import { CicZipWorkbenchPanel, type WorkbenchSubTab } from './CicZipWorkbenchPanel';
 
-export function CicMenuPreview() {
+const BUILTIN_ZIP_URL = '/cic_install-2026.12.16.zip';
+const BUILTIN_ZIP_NAME = 'cic_install-2026.12.16.zip';
+
+interface CicMenuPreviewProps {
+  customI18n: CplCustomI18n;
+  onChangeCustomI18n: (next: CplCustomI18n) => void;
+  onResetCustom: () => void;
+}
+
+export function CicMenuPreview({
+  customI18n,
+  onChangeCustomI18n,
+  onResetCustom,
+}: CicMenuPreviewProps) {
   const [sim, setSim] = useState<CicSimState>(INITIAL_CIC_STATE);
-  const [dictTab, setDictTab] = useState<'carplay' | 'android-auto'>('carplay');
-  const [search, setSearch] = useState('');
+  const [dictSource, setDictSource] = useState<'carplay' | 'android-auto'>('carplay');
+  const [subTab, setSubTab] = useState<WorkbenchSubTab>('statuses');
 
-  const menuItems = useMemo(() => getScreenMenuItems(sim), [sim]);
-  const cplStatusText = useMemo(
-    () => translateCplStatus(sim.cplStatusKey, sim.lang),
-    [sim.cplStatusKey, sim.lang],
+  // ZIP package state lives here so the action bar & bottom workbench stay in sync
+  const [inspect, setInspect] = useState<ZipInspectResult | null>(null);
+  const [loadingZip, setLoadingZip] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [packing, setPacking] = useState(false);
+  const [patchResult, setPatchResult] = useState<ZipPatchResult | null>(null);
+  const [outputName, setOutputName] = useState('cic_install-2026.12.16-zh.zip');
+
+  const overrideStats = useMemo(() => countCustomOverrides(customI18n), [customI18n]);
+  const wordsReport = useMemo(
+    () => buildCplWordsPayload(customI18n.words, CPL_WORDS_BUFFER_BYTES),
+    [customI18n.words],
   );
-  const cplSettingsLine = useMemo(() => formatCplSettingsLine(sim), [sim]);
+  const hasHardOverflow = useMemo(() => {
+    if (wordsReport.overflow) return true;
+    for (const entry of CPL_STATUS_ENTRIES) {
+      const limit = inspect?.trOffsets[entry.id]?.origLen ?? getOrigTrByteLimit(entry.id);
+      if (limit > 0 && buildCplTrPayload(customI18n.statuses[entry.id] ?? entry.zh, limit).overflow) {
+        return true;
+      }
+    }
+    return false;
+  }, [wordsReport.overflow, inspect, customI18n.statuses]);
+
+  const loadBuiltinZip = async () => {
+    setLoadingZip(true);
+    setLoadError(null);
+    setPatchResult(null);
+    try {
+      const resp = await fetch(BUILTIN_ZIP_URL);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const buf = await resp.arrayBuffer();
+      const parsed = await inspectZipPackage(buf, BUILTIN_ZIP_NAME);
+      setInspect(parsed);
+      setOutputName(suggestPatchedZipName(parsed.filename));
+    } catch (err) {
+      setLoadError(
+        `未能自动载入内置 ${BUILTIN_ZIP_NAME}（${err instanceof Error ? err.message : '读取失败'}），请点击「上传 ZIP」手动选择。`,
+      );
+    } finally {
+      setLoadingZip(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadBuiltinZip();
+  }, []);
+
+  const handleUploadZip = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setLoadingZip(true);
+    setLoadError(null);
+    setPatchResult(null);
+    try {
+      const buf = await file.arrayBuffer();
+      const parsed = await inspectZipPackage(buf, file.name);
+      setInspect(parsed);
+      setOutputName(suggestPatchedZipName(parsed.filename));
+      setSubTab('package');
+    } catch (err) {
+      setLoadError(
+        `无法解析 ZIP 文件 "${file.name}"：${err instanceof Error ? err.message : '格式无效'}`,
+      );
+    } finally {
+      setLoadingZip(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleBuildAndDownload = async (download: boolean) => {
+    if (!inspect) return;
+    setPacking(true);
+    try {
+      const result = await patchZipPackage(inspect, customI18n, outputName);
+      setPatchResult(result);
+      setSubTab('package');
+      if (download && result.errors.length === 0) {
+        downloadBinaryFile(result.outputFilename, result.outputBytes);
+      }
+    } finally {
+      setPacking(false);
+    }
+  };
+
+  const handleReset = () => {
+    setPatchResult(null);
+    onResetCustom();
+  };
+
+  const menuItems = useMemo(() => getScreenMenuItems(sim, customI18n), [sim, customI18n]);
+  const cplStatusText = useMemo(
+    () => translateCplStatus(sim.cplStatusKey, sim.lang, customI18n),
+    [sim.cplStatusKey, sim.lang, customI18n],
+  );
+  const cplSettingsLine = useMemo(() => formatCplSettingsLine(sim, customI18n), [sim, customI18n]);
   const aaScreenLine = useMemo(() => formatAaScreenLine(sim), [sim]);
   const aaStatusText = useMemo(
     () => translateAaText(sim.aaStatusEn, sim.lang),
     [sim.aaStatusEn, sim.lang],
   );
 
-  // Keyboard support for authentic iDrive-like navigation when not typing in search
+  // Keyboard support for authentic iDrive-like navigation when not typing
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -84,28 +201,18 @@ export function CicMenuPreview() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const switchScreen = (screen: CicScreen) => {
+  const switchScreen = (screen: CicScreen, focusIndex?: number) => {
     setSim((s) => ({
       ...s,
       screen,
-      focusIndex: screen === 'multimedia' ? 3 : 0,
+      focusIndex: focusIndex ?? (screen === 'multimedia' ? 3 : 0),
     }));
     if (screen === 'carplay' || screen === 'android-auto') {
-      setDictTab(screen);
+      setDictSource(screen);
     }
   };
 
-  const filteredEntries = useMemo(() => {
-    const list = dictTab === 'carplay' ? CPL_STATUS_ENTRIES : AA_TEXT_ENTRIES;
-    const q = search.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter(
-      (item) =>
-        item.zh.toLowerCase().includes(q) ||
-        item.en.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q),
-    );
-  }, [dictTab, search]);
+  const cplPluginTitle = sim.lang === 'zh' ? customI18n.pluginTitle : 'Apple CarPlay';
 
   const breadcrumb =
     sim.screen === 'multimedia'
@@ -114,10 +221,10 @@ export function CicMenuPreview() {
         : 'Multimedia'
       : sim.screen === 'carplay'
         ? sim.lang === 'zh'
-          ? '多媒体 › Apple CarPlay · SR译'
+          ? `多媒体 › ${cplPluginTitle}`
           : 'Multimedia › Apple CarPlay'
         : sim.lang === 'zh'
-          ? '多媒体 › Android Auto · SR译'
+          ? '多媒体 › Android Auto'
           : 'Multimedia › Android Auto';
 
   const currentZoomLabel = translateAaText(
@@ -126,7 +233,7 @@ export function CicMenuPreview() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Top Control Strip */}
       <div className="bg-white border border-gray-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="CIC 车机页面切换">
@@ -158,7 +265,6 @@ export function CicMenuPreview() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Language Before/After Switch */}
           <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
             <button
               type="button"
@@ -204,9 +310,7 @@ export function CicMenuPreview() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
         <div className="xl:col-span-9 flex flex-col gap-4">
           <div className="rounded-2xl bg-gradient-to-b from-[#232730] via-[#15181E] to-[#0D0F14] p-3 sm:p-4 border border-[#343A46] shadow-lg">
-            {/* Inner recessed aluminum rim */}
             <div className="rounded-xl p-[2px] bg-gradient-to-b from-[#495160] via-[#262B35] to-[#3B424F]">
-              {/* 1280×480 BMW CIC Screen Viewport (unclipped for 6-button AA & Multimedia) */}
               <div
                 aria-label="BMW CIC 车机屏幕预览"
                 onWheel={(e) => {
@@ -233,7 +337,6 @@ export function CicMenuPreview() {
                     </span>
                   </div>
 
-                  {/* CIC Right Icons + Clock */}
                   <div className="flex items-center gap-3 text-[11px] sm:text-xs text-gray-300 shrink-0 tabular-nums">
                     <span className="hidden sm:inline-flex items-center gap-1 text-[#FF7A2F]">
                       <Radio className="w-3.5 h-3.5" />
@@ -245,15 +348,13 @@ export function CicMenuPreview() {
                   </div>
                 </div>
 
-                {/* CIC Main Content Area (Left Menu + Optional Split Screen) */}
+                {/* CIC Main Content Area */}
                 <div className="flex-1 min-h-0 flex">
-                  {/* Left Primary Column */}
                   <div
                     className={`${
                       sim.splitScreen ? 'w-full md:w-[63%] border-r border-[#2E3440]' : 'w-full'
                     } flex flex-col justify-between p-3 sm:p-4 min-w-0`}
                   >
-                    {/* Menu Button Stack (Exact CPPlugin.xml / AAPlugin.xml order) */}
                     <div className={menuItems.length > 4 ? 'space-y-1' : 'space-y-1.5'}>
                       {menuItems.map((item, idx) => {
                         const focused = sim.focusIndex === idx;
@@ -302,7 +403,6 @@ export function CicMenuPreview() {
                       })}
                     </div>
 
-                    {/* RHMI Bottom Status & Settings Labels (Exact CIC Plugin Layout) */}
                     {sim.screen === 'carplay' && (
                       <div className="mt-3 pt-2.5 border-t border-[#282E3A] space-y-1.5">
                         <div className="flex items-baseline justify-between gap-2 text-xs sm:text-sm">
@@ -357,7 +457,7 @@ export function CicMenuPreview() {
                     )}
                   </div>
 
-                  {/* Right Split-Screen Pane (Classic BMW CIC Split Screen) */}
+                  {/* Right Split-Screen Pane */}
                   {sim.splitScreen && (
                     <div className="hidden md:flex md:w-[37%] flex-col justify-between p-4 bg-gradient-to-b from-[#151A24]/90 to-[#0B0E14]/95">
                       <div>
@@ -377,7 +477,7 @@ export function CicMenuPreview() {
                           <div className="min-w-0">
                             <div className="text-sm font-semibold text-white truncate">
                               {sim.screen === 'carplay'
-                                ? 'Apple CarPlay'
+                                ? cplPluginTitle
                                 : sim.screen === 'android-auto'
                                   ? 'Android Auto'
                                   : sim.lang === 'zh'
@@ -394,7 +494,6 @@ export function CicMenuPreview() {
                           </div>
                         </div>
 
-                        {/* Contextual live indicators */}
                         <div className="mt-4 space-y-2 text-xs text-gray-300">
                           {sim.screen === 'carplay' && (
                             <>
@@ -500,7 +599,6 @@ export function CicMenuPreview() {
               </div>
             </div>
 
-            {/* Subtle Bezel Footer Caption */}
             <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-gray-400">
               <span>BMW CIC HIGH 8.8&quot; 宽屏界面模拟 · 支持滚轮 / 键盘 ↑↓ Enter Esc / 直接点击</span>
               <span className="font-mono text-gray-500">
@@ -509,7 +607,7 @@ export function CicMenuPreview() {
             </div>
           </div>
 
-          {/* Horizontal Quick Scenarios Bar (balances left/right column height cleanly) */}
+          {/* Quick Scenarios Strip */}
           <div className="bg-white border border-gray-200 rounded-xl p-4 space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-gray-800">典型车机状态一键预览</span>
@@ -521,7 +619,7 @@ export function CicMenuPreview() {
                   key={sc.label}
                   type="button"
                   onClick={() => {
-                    setDictTab(sc.screen);
+                    setDictSource(sc.screen);
                     setSim((s) => ({
                       ...s,
                       screen: sc.screen,
@@ -551,7 +649,6 @@ export function CicMenuPreview() {
               <span className="text-[11px] font-mono text-gray-400">CIC CTRL</span>
             </div>
 
-            {/* Rotary Knob Dial */}
             <div className="flex items-center gap-3 my-2">
               <button
                 type="button"
@@ -584,7 +681,6 @@ export function CicMenuPreview() {
               </button>
             </div>
 
-            {/* Hardkeys: MENU / BACK */}
             <div className="w-full grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -604,7 +700,6 @@ export function CicMenuPreview() {
               </button>
             </div>
 
-            {/* CarPlay Auto-Open Sub-state Previewer */}
             {sim.screen === 'carplay' && (
               <div className="w-full pt-3 border-t border-gray-100 space-y-2">
                 <label
@@ -631,7 +726,6 @@ export function CicMenuPreview() {
             )}
           </div>
 
-          {/* Keyboard & Hardware Legend */}
           <div className="w-full pt-3 border-t border-gray-100 space-y-2 text-xs text-gray-500">
             <div className="font-medium text-gray-700">快捷操作提示</div>
             <div className="space-y-1.5 text-[11px]">
@@ -652,96 +746,110 @@ export function CicMenuPreview() {
         </div>
       </div>
 
-      {/* Full Localization Dictionary & Live Click-to-Preview Table */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden">
-        <div className="p-4 sm:p-5 border-b border-gray-200 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-semibold text-gray-900">
-              全部车机汉化词条检验（点击任意词条实时显示到上方车机屏）
-            </h2>
-            <p className="text-xs text-gray-500 mt-0.5">
-              与源码 <span className="font-mono">cpl_i18n.h</span>（{CPL_STATUS_ENTRIES.length} 条）和{' '}
-              <span className="font-mono">aap_i18n.h</span>（{AA_TEXT_ENTRIES.length} 条）完全同步
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
-              <button
-                type="button"
-                onClick={() => setDictTab('carplay')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
-                  dictTab === 'carplay' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'
-                }`}
-              >
-                CarPlay ({CPL_STATUS_ENTRIES.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setDictTab('android-auto')}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md cursor-pointer ${
-                  dictTab === 'android-auto' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'
-                }`}
-              >
-                Android Auto ({AA_TEXT_ENTRIES.length})
-              </button>
-            </div>
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="搜索中文或英文..."
-                className="pl-8 pr-3 py-1.5 text-xs border border-gray-300 rounded-lg w-48 sm:w-56 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/30"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="max-h-80 overflow-y-auto divide-y divide-gray-100">
-          {filteredEntries.map((entry) => {
-            const isSelected =
-              dictTab === 'carplay'
-                ? sim.screen === 'carplay' && sim.cplStatusKey === entry.id
-                : sim.screen === 'android-auto' && sim.aaStatusEn === entry.en;
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => {
-                  if (dictTab === 'carplay') {
-                    setSim((s) => ({
-                      ...s,
-                      screen: 'carplay',
-                      cplStatusKey: entry.id,
-                    }));
-                  } else {
-                    setSim((s) => ({
-                      ...s,
-                      screen: 'android-auto',
-                      aaStatusEn: entry.en,
-                    }));
-                  }
-                }}
-                className={`w-full text-left px-4 sm:px-5 py-2.5 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-4 items-center text-xs transition-colors cursor-pointer ${
-                  isSelected ? 'bg-[#1C69D4]/8' : 'hover:bg-gray-50'
-                }`}
-              >
-                <span className="sm:col-span-5 font-medium text-gray-900">{entry.zh}</span>
-                <span className="sm:col-span-5 text-gray-500 font-mono truncate">{entry.en}</span>
-                <span className="sm:col-span-2 text-right font-mono text-[11px] text-gray-400">
-                  {isSelected ? '当前显示中' : '投屏预览'}
-                </span>
-              </button>
-            );
-          })}
-          {filteredEntries.length === 0 && (
-            <div className="p-8 text-center text-xs text-gray-500">未找到匹配的汉化词条</div>
+      {/* Compact ZIP Package Action Bar (Always visible between preview & editor) */}
+      <div className="bg-white border border-gray-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 text-xs min-w-0">
+          <FileArchive className="w-4 h-4 text-[#1C69D4] shrink-0" />
+          <span className="font-mono font-semibold text-gray-900 truncate">
+            {inspect ? inspect.filename : loadingZip ? '正在解析内置安装包...' : '未载入 ZIP'}
+          </span>
+          {inspect && (
+            <span className="text-gray-500 font-mono text-[11px]">
+              匹配 {inspect.trMatchedCount}/{inspect.trTotalCount} · 按键槽 {wordsReport.copiesFitted}/8
+            </span>
+          )}
+          {overrideStats.total > 0 && (
+            <span className="text-[#1C69D4] bg-[#1C69D4]/10 px-2 py-0.5 rounded font-medium">
+              已自定义 {overrideStats.total} 项
+            </span>
           )}
         </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void loadBuiltinZip()}
+            disabled={loadingZip}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+          >
+            <PackageOpen className="w-3.5 h-3.5" />
+            内置包
+          </button>
+
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 whitespace-nowrap cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            上传 ZIP
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              onChange={(e) => void handleUploadZip(e)}
+              className="sr-only"
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={() => void handleBuildAndDownload(true)}
+            disabled={!inspect || packing || hasHardOverflow}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {packing ? '打包中...' : '打包下载汉化 ZIP'}
+          </button>
+        </div>
       </div>
+
+      {/* Unified Editable Localization Dictionary & ZIP Patcher Panel */}
+      <CicZipWorkbenchPanel
+        customI18n={customI18n}
+        onChangeCustomI18n={onChangeCustomI18n}
+        onResetCustom={handleReset}
+        inspect={inspect}
+        loadingZip={loadingZip}
+        loadError={loadError}
+        packing={packing}
+        patchResult={patchResult}
+        outputName={outputName}
+        onChangeOutputName={setOutputName}
+        onLoadBuiltinZip={() => void loadBuiltinZip()}
+        onUploadZip={(e) => void handleUploadZip(e)}
+        onBuildAndDownload={(dl) => void handleBuildAndDownload(dl)}
+        onClearPatchResult={() => setPatchResult(null)}
+        activeScreen={sim.screen}
+        activeCplStatusKey={sim.cplStatusKey}
+        activeAaStatusEn={sim.aaStatusEn}
+        dictSource={dictSource}
+        onChangeDictSource={setDictSource}
+        onPreviewCplStatus={(id) =>
+          setSim((s) => ({
+            ...s,
+            lang: 'zh',
+            screen: 'carplay',
+            cplStatusKey: id,
+          }))
+        }
+        onPreviewAaStatus={(en) =>
+          setSim((s) => ({
+            ...s,
+            lang: 'zh',
+            screen: 'android-auto',
+            aaStatusEn: en,
+          }))
+        }
+        onPreviewScreen={(screen, focusIndex) => {
+          setSim((s) => ({
+            ...s,
+            lang: 'zh',
+            screen,
+            focusIndex: focusIndex ?? s.focusIndex,
+          }));
+          if (screen === 'carplay' || screen === 'android-auto') {
+            setDictSource(screen);
+          }
+        }}
+        subTab={subTab}
+        onChangeSubTab={setSubTab}
+      />
     </div>
   );
 }

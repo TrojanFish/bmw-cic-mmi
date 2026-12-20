@@ -4,6 +4,7 @@ import {
   CPL_WORDS,
   type I18nEntry,
 } from './cicI18nData';
+import type { CplCustomI18n } from './zipPatcher';
 
 export type CicLang = 'zh' | 'en';
 export type CicScreen = 'multimedia' | 'carplay' | 'android-auto';
@@ -78,10 +79,17 @@ export const INITIAL_CIC_STATE: CicSimState = {
 const cplById = new Map<string, I18nEntry>(CPL_STATUS_ENTRIES.map((e) => [e.id, e]));
 const aaByEn = new Map<string, I18nEntry>(AA_TEXT_ENTRIES.map((e) => [e.en, e]));
 
-export function translateCplStatus(id: string, lang: CicLang): string {
+export function translateCplStatus(
+  id: string,
+  lang: CicLang,
+  custom?: CplCustomI18n,
+): string {
   const row = cplById.get(id);
   if (!row) return id;
-  const raw = lang === 'zh' ? row.zh : row.en;
+  const raw =
+    lang === 'zh'
+      ? (custom?.statuses[id] ?? row.zh)
+      : row.en;
   if (raw.includes('%s')) {
     return raw.replace('%s', lang === 'zh' ? '蓝牙配对超时' : 'Bluetooth timeout');
   }
@@ -98,8 +106,11 @@ export function translateAaText(en: string, lang: CicLang): string {
   return lang === 'zh' ? row.zh : row.en;
 }
 
-export function formatCplSettingsLine(state: CicSimState): string {
-  const w = CPL_WORDS[state.lang];
+export function formatCplSettingsLine(
+  state: CicSimState,
+  custom?: CplCustomI18n,
+): string {
+  const w = state.lang === 'zh' && custom ? custom.words : CPL_WORDS[state.lang];
   const autoWord = w[state.cplAutoState];
   const logWord = state.cplLogs ? w.on : w.off;
   return `${w.setAuto}${autoWord}${w.setLog}${logWord}`;
@@ -114,16 +125,20 @@ export function formatAaScreenLine(state: CicSimState): string {
   return line;
 }
 
-export function getScreenMenuItems(state: CicSimState): CicMenuItem[] {
+export function getScreenMenuItems(
+  state: CicSimState,
+  custom?: CplCustomI18n,
+): CicMenuItem[] {
   if (state.screen === 'multimedia') {
     const zh = state.lang === 'zh';
+    const cplTitle = zh && custom ? custom.pluginTitle : 'Apple CarPlay';
     return [
       { id: 'cd-dvd', label: zh ? 'CD / DVD' : 'CD / DVD', disabled: true },
       { id: 'music-collection', label: zh ? '音乐收藏' : 'Music collection', disabled: true },
       { id: 'external-devices', label: zh ? '外部设备' : 'External devices', disabled: true },
       {
         id: 'open-carplay',
-        label: 'Apple CarPlay',
+        label: cplTitle,
         sublabel: zh ? '已安装 · 2026.12.16' : 'Installed · 2026.12.16',
         highlight: true,
       },
@@ -138,7 +153,7 @@ export function getScreenMenuItems(state: CicSimState): CicMenuItem[] {
   }
 
   if (state.screen === 'carplay') {
-    const w = CPL_WORDS[state.lang];
+    const w = state.lang === 'zh' && custom ? custom.words : CPL_WORDS[state.lang];
     return [
       { id: 'cpl-connect', label: w.connect },
       { id: 'cpl-disconnect', label: w.disconnect },

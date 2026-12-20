@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import JSZip from 'jszip';
 import {
   bytesToHex,
   decodeScriptBytes,
@@ -34,11 +36,18 @@ import {
   activateMenuItem,
   formatAaScreenLine,
   formatCplSettingsLine,
+  getScreenMenuItems,
   goBackScreen,
   rotateFocus,
   translateAaText,
   translateCplStatus,
 } from './cicSimulator';
+import {
+  createDefaultCustomI18n,
+  findSubarray,
+  inspectZipPackage,
+  patchZipPackage,
+} from './zipPatcher';
 
 test('transformCicScript matches aa/tools/encdec_sh.py golden vector byte-for-byte', () => {
   const input = new TextEncoder().encode('#!/bin/ksh\n');
@@ -155,3 +164,61 @@ test('CIC menu simulator tracks exact CarPlay 2026.12.16 and AA 1.1.2 Chinese tr
   assert.equal(translateAaText('stage 4/7: video', 'zh'), '阶段 4/7: video');
   assert.equal(translateAaText('AA: TLS handshake', 'zh'), 'AA: 正在进行 TLS 握手');
 });
+
+test('zipPatcher localizes real cic_install-2026.12.16.zip with exact ELF size preservation and simulator sync', async () => {
+  const raw = fs.readFileSync('cic_install-2026.12.16.zip');
+  const inspect = await inspectZipPackage(raw, 'cic_install-2026.12.16.zip');
+  assert.equal(inspect.version, '2026.12.16');
+  assert.equal(inspect.trMatchedCount, 92);
+  assert.equal(inspect.trMissingIds.length, 0);
+  assert.equal(inspect.cpSo.wordsState, 'orig');
+  assert.equal(inspect.libSo.wordsState, 'orig');
+  assert.equal(inspect.cpSo.sh4SigState, 'orig');
+  assert.equal(inspect.libSo.sh4SigState, 'orig');
+
+  const custom = createDefaultCustomI18n();
+  custom.pluginTitle = '苹果 CarPlay';
+  custom.words.connect = '立即连接';
+  custom.statuses.CPL_MSG_STATE_RUNNING = 'CarPlay 畅连中';
+
+  // Verify live sync with CIC simulator
+  assert.equal(translateCplStatus('CPL_MSG_STATE_RUNNING', 'zh', custom), 'CarPlay 畅连中');
+  assert.equal(getScreenMenuItems(INITIAL_CIC_STATE, custom)[0].label, '立即连接');
+  assert.equal(
+    getScreenMenuItems({ ...INITIAL_CIC_STATE, screen: 'multimedia' }, custom)[3].label,
+    '苹果 CarPlay',
+  );
+
+  // Patch real ZIP and verify outputs
+  const result = await patchZipPackage(inspect, custom, 'cic_install-2026.12.16-zh.zip');
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.trPatchedCount, 92);
+  assert.equal(result.xmlPatched, true);
+  assert.equal(result.sh4PatchedCp, true);
+  assert.equal(result.sh4PatchedLib, true);
+
+  const outZip = await JSZip.loadAsync(result.outputBytes);
+  const outCp = await outZip.file('CPL/CPPlugin.so')!.async('uint8array');
+  const outLib = await outZip.file('CPL/libcicplay.so')!.async('uint8array');
+  const outXml = await outZip.file('CPL/CPPlugin.xml')!.async('text');
+
+  // Exact ELF byte-length preservation
+  assert.equal(outCp.byteLength, inspect.cpSo.size);
+  assert.equal(outLib.byteLength, inspect.libSo.size);
+
+  // Custom strings present in patched binaries and XML
+  const enc = new TextEncoder();
+  assert.ok(findSubarray(outCp, enc.encode('立即连接|')) !== -1);
+  assert.ok(findSubarray(outLib, enc.encode('立即连接|')) !== -1);
+  assert.ok(findSubarray(outLib, enc.encode('CarPlay 畅连中')) !== -1);
+  assert.ok(outXml.includes('text="苹果 CarPlay"'));
+  assert.ok(outXml.includes('text="立即连接"'));
+
+  // Re-inspecting patched ZIP detects SH4 lang=1 already locked
+  const reInspect = await inspectZipPackage(result.outputBytes, result.outputFilename);
+  assert.equal(reInspect.cpSo.sh4SigState, 'patched');
+  assert.equal(reInspect.libSo.sh4SigState, 'patched');
+  assert.equal(reInspect.cpSo.cicLangState, 'patched');
+  assert.equal(reInspect.libSo.cicLangState, 'patched');
+});
+
