@@ -1,1 +1,9 @@
 * text=auto eol=lf
+
+# Exclude AI Studio / web preview files when downloading ZIP or Release archives from GitHub
+web/ export-ignore
+package.json export-ignore
+bun.lock export-ignore
+metadata.json export-ignore
+node_modules/ export-ignore
+public/ export-ignore

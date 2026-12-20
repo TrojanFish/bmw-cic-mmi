@@ -4,3 +4,6 @@ out/
 build*/
 *.o
 __pycache__/
+node_modules/
+web/dist/
+public/
