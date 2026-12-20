@@ -1,4 +1,3 @@
-/* Modified for the CIC, not upstream libopus: the parts under OPUS_SH4_ASM (NOTICE, 6.). */
 /* Copyright (c) 2003-2008 Jean-Marc Valin
    Copyright (c) 2007-2008 CSIRO
    Copyright (c) 2007-2009 Xiph.Org Foundation
@@ -174,8 +173,6 @@ static OPUS_INLINE opus_int16 SAT16(opus_int32 x) {
 #include "fixed_c5x.h"
 #elif defined (TI_C6X_ASM)
 #include "fixed_c6x.h"
-#elif defined (OPUS_SH4_ASM)
-#include "sh4/fixed_sh4.h"
 #endif
 
 #endif

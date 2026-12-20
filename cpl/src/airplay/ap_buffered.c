@@ -393,6 +393,7 @@ static void *rx_main(void *arg)
 {
     struct ap_buffered *b = arg;
     struct ap_addr peer;
+    char text[72];
     uint8_t *buf;
     const char *reason = "peer EOF";
 
@@ -411,7 +412,8 @@ static void *rx_main(void *arg)
     b->fd = fd;
     ap_net_close(b->listen_fd);
     b->listen_fd = -1;
-    LOGI(TAG, "buffered audio: connected");
+    ap_addr_text(&peer, text, sizeof(text));
+    LOGI(TAG, "buffered audio: connected from %s", text);
     b->window_start_ns = ap_monotonic_ns();
 
     while (!atomic_load(&b->closed)) {

@@ -215,6 +215,7 @@ struct mirror_conn {
     struct ap_mirror *m;
     int id, fd;
     struct ap_addr peer;
+    char peer_text[72];
     pthread_t thread;
     atomic_bool closed, done;
     struct ap_mirror_verify verify;
@@ -458,6 +459,7 @@ static void *stream_main(void *arg)
     struct mirror_stream *st = arg;
     struct ap_mirror *m = st->m;
     struct ap_addr peer;
+    char text[72];
     uint8_t header[HEADER_LEN];
     uint8_t *body = NULL;
     size_t cap = 0;
@@ -470,7 +472,8 @@ static void *stream_main(void *arg)
         return NULL;
     st->fd = fd;
     ap_net_tcp_tune(fd);
-    LOGI(TAG, "mirroring stream connected");
+    ap_addr_text(&peer, text, sizeof(text));
+    LOGI(TAG, "mirroring stream connected from %s", text);
     if (m->cb.stream)
         m->cb.stream(m->user, 1);
 
@@ -751,7 +754,7 @@ static void handle_setup(struct mirror_conn *c, const struct ap_rtsp_msg *req, s
             LOGW(TAG, "[mirror.setup.eiv] eiv of %zu bytes (16 expected): the sound will not be played", eiv->len);
         }
         ap_pl_get_uint(pl, "timingPort", &timing_port);
-        LOGI(TAG, "SETUP session: from %s (%s), timing %s port %llu",
+        LOGI(TAG, "SETUP session: from %s (%s, %s), timing %s port %llu", c->peer_text,
              ap_pl_get_str(pl, "model") ? ap_pl_get_str(pl, "model") : "?",
              ap_pl_get_str(pl, "osBuildVersion") ? ap_pl_get_str(pl, "osBuildVersion") : "?", proto ? proto : "-",
              (unsigned long long)timing_port);
@@ -897,7 +900,7 @@ static void handle(struct mirror_conn *c, const struct ap_rtsp_msg *req, struct 
             r->status = 400;
             r->close_after = 1;
         } else {
-            LOGI(TAG, "pair-verify done");
+            LOGI(TAG, "pair-verify done with %s", c->peer_text);
             r->content_type = "application/octet-stream";
         }
     } else if (strcmp(method, "POST") == 0 && strcmp(path, "/fp-setup") == 0) {
@@ -970,7 +973,7 @@ static void *conn_main(void *arg)
     struct ap_buf in = {0};
     uint8_t chunk[READ_CHUNK];
     const char *reason = "closed by us";
-    LOGI(TAG, "connection %d", c->id);
+    LOGI(TAG, "connection %d from %s", c->id, c->peer_text);
     while (!atomic_load(&c->closed)) {
         int n = ap_net_recv(c->fd, chunk, sizeof(chunk), AP_POLL_MS);
         if (n == AP_NET_CLOSED) {
@@ -990,13 +993,13 @@ static void *conn_main(void *arg)
             struct reply r;
             memset(&r, 0, sizeof(r));
             int chatty = strcmp(req.path, "/feedback") == 0;
-            cp_log(chatty ? CP_LOG_DEBUG : CP_LOG_INFO, TAG, "rx %s %s body=%zu", req.method, ap_rtsp_log_path(&req),
+            cp_log(chatty ? CP_LOG_DEBUG : CP_LOG_INFO, TAG, "rx %s %s body=%zu", req.method, req.path,
                    req.body_len);
             handle(c, &req, &r);
             if (r.status != 200)
-                LOGW(TAG, "tx %d for %s %s", r.status, req.method, ap_rtsp_log_path(&req));
+                LOGW(TAG, "tx %d for %s %s", r.status, req.method, req.path);
             else if (!chatty)
-                LOGI(TAG, "tx 200 for %s %s body=%zu", req.method, ap_rtsp_log_path(&req), r.body.len);
+                LOGI(TAG, "tx 200 for %s %s body=%zu", req.method, req.path, r.body.len);
             if (send_reply(c, &req, &r) != 0) {
                 reason = "write failed";
                 stop = 1;
@@ -1085,6 +1088,7 @@ static void *accept_main(void *arg)
         c->peer = peer;
         c->id = ++m->next_id;
         memcpy(c->verify.seed, m->seed, 32);
+        ap_addr_text(&peer, c->peer_text, sizeof(c->peer_text));
         ap_net_tcp_tune(fd);
         pthread_mutex_lock(&m->lock);
         m->conns[slot] = c;
@@ -1093,7 +1097,7 @@ static void *accept_main(void *arg)
             pthread_mutex_lock(&m->lock);
             m->conns[slot] = NULL;
             pthread_mutex_unlock(&m->lock);
-            LOGE(TAG, "[mirror.conn.thread] no thread for the connection");
+            LOGE(TAG, "[mirror.conn.thread] no thread for the connection from %s", c->peer_text);
             ap_net_close(fd);
             free(c);
         }
@@ -1134,8 +1138,8 @@ struct ap_mirror *ap_mirror_start(const struct ap_mirror_config *cfg, const stru
         LOGE(TAG, "[mirror.thread] no accept thread for the mirroring receiver");
         goto fail;
     }
-    LOGI(TAG, "mirroring receiver \"%s\" on port %d, display %dx%d at %d fps", m->cfg.name, m->port,
-         m->cfg.width_px, m->cfg.height_px, m->cfg.max_fps);
+    LOGI(TAG, "mirroring receiver \"%s\" on port %d, device id %s, display %dx%d at %d fps", m->cfg.name, m->port,
+         m->device_id, m->cfg.width_px, m->cfg.height_px, m->cfg.max_fps);
     return m;
 fail:
     ap_net_close(m->listen_fd);

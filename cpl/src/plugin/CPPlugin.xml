@@ -24,10 +24,10 @@
     <hmiStates>
       <hmiState id="20" text="Apple CarPlay">
         <components>
-          <button id="21" action="381" text="Connect" model="440" />
-          <button id="22" action="387" text="Disconnect" model="441" />
-          <button id="26" action="389" text="Auto-open" model="442" />
-          <button id="24" action="304" text="Logging" model="443" />
+          <button id="21" action="381" text="连接" model="440" />
+          <button id="22" action="387" text="断开连接" model="441" />
+          <button id="26" action="389" text="自动打开" model="442" />
+          <button id="24" action="304" text="日志记录" model="443" />
           <label id="23" text="" model="382" />
           <label id="27" text="" model="386" />
         </components>

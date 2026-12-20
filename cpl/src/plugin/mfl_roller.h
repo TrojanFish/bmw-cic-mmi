@@ -14,15 +14,14 @@
 enum {
     ROLLER_QUIET_MS = 350,    /* steps closer together than this are one turn of the wheel: one track */
     ROLLER_OWNER_MS = 1000,   /* a message reaches several proxy instances: only one is listened to */
-    ROLLER_PUSH_MS = 700      /* a longer push is a hold */
+    ROLLER_PUSH_MS = 700      /* a longer push is not ours */
 };
-enum { ROLLER_NONE = 0, ROLLER_DOWN = 1, ROLLER_UP = 2, ROLLER_SHORT_PUSH = 3, ROLLER_LONG_PUSH = 4 };
+enum { ROLLER_NONE = 0, ROLLER_NEXT = 1, ROLLER_PREVIOUS = 2, ROLLER_SHORT_PUSH = 3 };
 
 struct RollerOwner { const void* self; unsigned long ms; };
 struct Roller {
     RollerOwner turn, push;
     int dir; unsigned long step_ms;
-    int step;                 /* the last message's direction, flick or not: 1 up, -1 down, 0 none (or another instance's) */
     int down; unsigned long down_ms;
 };
 
@@ -34,17 +33,15 @@ static int roller_owner(RollerOwner* o, const void* self, unsigned long now) {
 /* Steps in a CRotarySteps byte: above 0 up, below 0 down. */
 static int roller_steps(unsigned raw) { return raw == 0xff ? 0 : (int)(raw & 0xff) - 127; }
 
-/* ROLLER_DOWN / ROLLER_UP once for each flick; r->step has every message's direction. */
 static int roller_turn(Roller* r, const void* self, unsigned raw, unsigned long now) {
-    r->step = 0;
     if (!roller_owner(&r->turn, self, now)) return ROLLER_NONE;
     int n = roller_steps(raw);
     if (!n) return ROLLER_NONE;
     int dir = n > 0 ? 1 : -1;
     int same = r->dir == dir && now - r->step_ms < (unsigned long)ROLLER_QUIET_MS;
-    r->dir = dir; r->step_ms = now; r->step = dir;
+    r->dir = dir; r->step_ms = now;
     if (same) return ROLLER_NONE;
-    return dir > 0 ? ROLLER_UP : ROLLER_DOWN;
+    return dir > 0 ? ROLLER_PREVIOUS : ROLLER_NEXT;        /* as in a track list: down is the next one */
 }
 static int roller_push(Roller* r, const void* self, int v, unsigned long now) {
     if (!roller_owner(&r->push, self, now)) return ROLLER_NONE;
@@ -54,7 +51,7 @@ static int roller_push(Roller* r, const void* self, int v, unsigned long now) {
     }
     if (v != 0 || !r->down) return ROLLER_NONE;
     r->down = 0;
-    return now - r->down_ms < (unsigned long)ROLLER_PUSH_MS ? ROLLER_SHORT_PUSH : ROLLER_LONG_PUSH;
+    return now - r->down_ms < (unsigned long)ROLLER_PUSH_MS ? ROLLER_SHORT_PUSH : ROLLER_NONE;
 }
 
 enum { ROLLER_GETTER_BYTES = 0x50 };

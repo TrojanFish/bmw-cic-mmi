@@ -27,13 +27,13 @@
     <hmiStates>
       <hmiState id="10" text="Android Auto">
         <components>
-          <button id="11" action="181" text="Connect" model="240" />
-          <button id="15" action="187" text="Disconnect" model="241" />
-          <button id="12" action="185" text="Zoom Mode" model="242" />
-          <button id="16" action="189" text="Switch Audio" model="243" />
-          <button id="14" action="204" text="Logging" model="244" />
-          <button id="17" action="191" text="Autoconnect" model="245" />
-          <label id="13" text="Screen: " model="186" />
+          <button id="11" action="181" text="连接" model="240" />
+          <button id="15" action="187" text="断开连接" model="241" />
+          <button id="12" action="185" text="缩放模式" model="242" />
+          <button id="16" action="189" text="切换音频" model="243" />
+          <button id="14" action="204" text="日志记录" model="244" />
+          <button id="17" action="191" text="自动连接" model="245" />
+          <label id="13" text="画面: " model="186" />
         </components>
       </hmiState>
       <terminalUI id="210" action="211" text="Auto">
