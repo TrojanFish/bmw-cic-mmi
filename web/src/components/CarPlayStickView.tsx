@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Check, Copy, Download, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, PackageOpen, RotateCcw } from 'lucide-react';
 import {
   CPL_BUTTON_FIELDS,
   DEFAULT_CPL_CONFIG,
@@ -14,8 +14,33 @@ import {
 } from '../lib/cplConfig';
 import { downloadTextFile } from '../utils/download';
 
-export function CarPlayStickView() {
-  const [config, setConfig] = useState<CplStickConfig>(DEFAULT_CPL_CONFIG);
+interface CarPlayStickViewProps {
+  config: CplStickConfig;
+  onChangeConfig: (next: CplStickConfig) => void;
+  onOpenZipPacker?: () => void;
+}
+
+const BUTTON_LABEL_ZH: Record<keyof CplButtonMapping, string> = {
+  menu: 'MENU 键',
+  option: 'OPTION 键',
+  media: 'CD / MEDIA 键',
+  radio: 'RADIO 键',
+  tel: 'TEL 电话键',
+  nav: 'NAV 导航键',
+  mfl_voice: '方向盘语音键',
+  mfl_tel: '方向盘电话键',
+  mfl_skip: '方向盘切歌键',
+  panel_skip: '中控切歌键',
+  mfl_wheel: '方向盘滚轮上下',
+  mfl_wheel_press: '方向盘滚轮按压',
+  mfl_wheel_inverted: '滚轮方向反转',
+};
+
+export function CarPlayStickView({
+  config,
+  onChangeConfig,
+  onOpenZipPacker,
+}: CarPlayStickViewProps) {
   const [selectedFilePath, setSelectedFilePath] = useState<string>('CPLSET/buttons.txt');
   const [copiedPath, setCopiedPath] = useState<string | null>(null);
 
@@ -27,15 +52,15 @@ export function CarPlayStickView() {
 
   const updateButton = <K extends keyof CplButtonMapping>(
     key: K,
-    value: CplButtonMapping[K]
+    value: CplButtonMapping[K],
   ) => {
-    setConfig((prev) => ({
-      ...prev,
+    onChangeConfig({
+      ...config,
       buttons: {
-        ...prev.buttons,
+        ...config.buttons,
         [key]: value,
       },
-    }));
+    });
   };
 
   const handleCopy = async (path: string, content: string) => {
@@ -49,7 +74,7 @@ export function CarPlayStickView() {
   };
 
   const handleReset = () => {
-    setConfig(DEFAULT_CPL_CONFIG);
+    onChangeConfig(DEFAULT_CPL_CONFIG);
     setSelectedFilePath('CPLSET/buttons.txt');
   };
 
@@ -58,6 +83,25 @@ export function CarPlayStickView() {
 
   return (
     <div className="space-y-6">
+      {/* Auto-sync banner */}
+      <div className="rounded-xl border border-[#1C69D4]/25 bg-[#1C69D4]/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-gray-800">
+        <div className="flex items-center gap-2 min-w-0">
+          <PackageOpen className="w-4 h-4 text-[#1C69D4] shrink-0" />
+          <span>
+            此处修改的 <span className="font-mono font-semibold">CPLSET/</span> 配置已自动保存，并会在「车机预览与汉化」打包导出时同步写入同一个 ZIP 安装包。
+          </span>
+        </div>
+        {onOpenZipPacker && (
+          <button
+            type="button"
+            onClick={onOpenZipPacker}
+            className="px-3 py-1.5 rounded-md bg-[#1C69D4] text-white hover:bg-[#1658B3] whitespace-nowrap cursor-pointer"
+          >
+            前往打包汉化 ZIP
+          </button>
+        )}
+      </div>
+
       {warnings.length > 0 && (
         <div
           data-testid="cpl-warnings"
@@ -73,17 +117,15 @@ export function CarPlayStickView() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Settings & Button Remapper */}
         <div className="lg:col-span-7 space-y-6">
-          {/* Core CPLSET Options */}
           <section className="bg-white border border-gray-200 rounded-lg p-6">
             <div className="flex items-center justify-between gap-4 pb-4 border-b border-gray-200">
               <div>
                 <h2 className="text-base font-semibold text-gray-900">
-                  Core <span className="font-mono">CPLSET/</span> Stick Settings
+                  核心 <span className="font-mono">CPLSET/</span> U 盘参数
                 </h2>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  Controls receiver identity, DM642 frame rate cap, cabin layout, and feature switches.
+                  控制车机接收端名称、DM642 帧率上限、驾驶位方向及功能开关。
                 </p>
               </div>
               <button
@@ -92,28 +134,28 @@ export function CarPlayStickView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Reset Defaults
+                恢复默认
               </button>
             </div>
 
             <div className="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label htmlFor="cpl-name" className="block text-xs font-medium text-gray-700 mb-1">
-                  Receiver Name (<span className="font-mono">name.txt</span>)
+                  接收端名称（<span className="font-mono">name.txt</span>）
                 </label>
                 <input
                   id="cpl-name"
                   type="text"
                   maxLength={32}
                   value={config.name}
-                  onChange={(e) => setConfig((prev) => ({ ...prev, name: e.target.value }))}
+                  onChange={(e) => onChangeConfig({ ...config, name: e.target.value })}
                   className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
                 />
               </div>
 
               <div>
                 <label htmlFor="cpl-maxfps" className="block text-xs font-medium text-gray-700 mb-1">
-                  Max FPS (<span className="font-mono">maxfps.txt</span>)
+                  帧率上限（<span className="font-mono">maxfps.txt</span>）
                 </label>
                 <input
                   id="cpl-maxfps"
@@ -122,10 +164,10 @@ export function CarPlayStickView() {
                   max={30}
                   value={config.maxFps}
                   onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
+                    onChangeConfig({
+                      ...config,
                       maxFps: Number.parseInt(e.target.value, 10) || 25,
-                    }))
+                    })
                   }
                   className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
                 />
@@ -133,66 +175,65 @@ export function CarPlayStickView() {
 
               <div>
                 <span className="block text-xs font-medium text-gray-700 mb-1">
-                  Driver Side (<span className="font-mono">drive.txt</span>)
+                  驾驶位方向（<span className="font-mono">drive.txt</span>）
                 </span>
                 <div className="inline-flex w-full p-1 bg-gray-100 rounded-lg">
                   <button
                     type="button"
-                    onClick={() => setConfig((prev) => ({ ...prev, driveSide: 0 }))}
+                    onClick={() => onChangeConfig({ ...config, driveSide: 0 })}
                     className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                       config.driveSide === 0
                         ? 'bg-white text-gray-900 shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    LHD (0)
+                    左舵 (0)
                   </button>
                   <button
                     type="button"
-                    onClick={() => setConfig((prev) => ({ ...prev, driveSide: 1 }))}
+                    onClick={() => onChangeConfig({ ...config, driveSide: 1 })}
                     className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
                       config.driveSide === 1
                         ? 'bg-white text-gray-900 shadow-xs'
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    RHD (1)
+                    右舵 (1)
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Feature switches */}
             <div className="mt-5 pt-5 border-t border-gray-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
               {(
                 [
                   {
                     key: 'autostart',
-                    title: 'Auto-start CarPlay',
+                    title: '自动启动 CarPlay',
                     fileOn: 'autostart.on',
                     fileOff: 'autostart.off',
-                    desc: 'Jump straight into CarPlay as soon as iPhone connects.',
+                    desc: '检测到 iPhone 连接后自动进入 CarPlay 画面。',
                   },
                   {
                     key: 'mirror',
-                    title: 'AirPlay Screen Mirroring',
+                    title: 'AirPlay 屏幕镜像',
                     fileOn: 'mirror.on',
                     fileOff: 'mirror.off',
-                    desc: 'Allow AirPlay mirroring alongside CarPlay.',
+                    desc: '在 CarPlay 之外同时允许 AirPlay 镜像投屏。',
                   },
                   {
                     key: 'logs',
-                    title: 'Diagnostic Logging',
+                    title: '诊断日志记录',
                     fileOn: 'logs.on',
                     fileOff: 'logs.off',
-                    desc: 'Record plugin.log for troubleshooting and copy to stick.',
+                    desc: '记录 plugin.log 以便排障并支持复制到 U 盘。',
                   },
                   {
                     key: 'nosvs',
-                    title: 'Voice Fix (nosvs.on)',
+                    title: '语音兼容修复 (nosvs.on)',
                     fileOn: 'nosvs.on',
-                    fileOff: 'omitted',
-                    desc: 'Enable if Siri or call audio fails with "voice connection refused".',
+                    fileOff: '不生成',
+                    desc: 'Siri 或通话报“语音连接被拒绝”时勾选启用。',
                   },
                 ] as const
               ).map((sw) => {
@@ -206,7 +247,7 @@ export function CarPlayStickView() {
                       type="checkbox"
                       checked={checked}
                       onChange={(e) =>
-                        setConfig((prev) => ({ ...prev, [sw.key]: e.target.checked }))
+                        onChangeConfig({ ...config, [sw.key]: e.target.checked })
                       }
                       className="mt-0.5 w-4 h-4 rounded border-gray-300 text-[#1C69D4] focus:ring-[#1C69D4]"
                     />
@@ -225,21 +266,20 @@ export function CarPlayStickView() {
             </div>
           </section>
 
-          {/* Button Remapper */}
           <section className="bg-white border border-gray-200 rounded-lg overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200">
               <h2 className="text-base font-semibold text-gray-900">
-                Button Remapping (<span className="font-mono">CPLSET/buttons.txt</span>)
+                按键映射（<span className="font-mono">CPLSET/buttons.txt</span>）
               </h2>
               <p className="mt-0.5 text-xs text-gray-500">
-                Active while CarPlay is on screen (and not under PDC/camera). Steering skip keys belong to CarPlay only while CarPlay audio is active.
+                在 CarPlay 界面且非倒车影像状态下生效；方向盘切歌键仅在 CarPlay 音源激活时接管。
               </p>
             </div>
 
             <div className="p-6 space-y-6">
               <div>
                 <h3 className="text-xs font-semibold text-gray-700 pb-2 border-b border-gray-100">
-                  iDrive Controller Hardkeys
+                  iDrive 面板实体按键
                 </h3>
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {idriveFields.map((field) => (
@@ -248,7 +288,7 @@ export function CarPlayStickView() {
                         htmlFor={`btn-${field.key}`}
                         className="block text-xs font-medium text-gray-800 mb-1"
                       >
-                        {field.label}{' '}
+                        {BUTTON_LABEL_ZH[field.key]}{' '}
                         <span className="font-mono text-gray-400">({field.key})</span>
                       </label>
                       <select
@@ -272,7 +312,7 @@ export function CarPlayStickView() {
 
               <div>
                 <h3 className="text-xs font-semibold text-gray-700 pb-2 border-b border-gray-100">
-                  Steering Wheel (MFL) &amp; Center Stack
+                  方向盘多功能按键 (MFL) 与中控按键
                 </h3>
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {steeringFields.map((field) => (
@@ -281,7 +321,7 @@ export function CarPlayStickView() {
                         htmlFor={`btn-${field.key}`}
                         className="block text-xs font-medium text-gray-800 mb-1"
                       >
-                        {field.label}{' '}
+                        {BUTTON_LABEL_ZH[field.key]}{' '}
                         <span className="font-mono text-gray-400">({field.key})</span>
                       </label>
                       {field.kind === 'invert' ? (
@@ -291,13 +331,13 @@ export function CarPlayStickView() {
                           onChange={(e) =>
                             updateButton(
                               'mfl_wheel_inverted',
-                              (e.target.value === '1' ? 1 : 0) as 0 | 1
+                              (e.target.value === '1' ? 1 : 0) as 0 | 1,
                             )
                           }
                           className="w-full px-2.5 py-2 text-xs font-mono bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
                         >
-                          <option value="0">0 — down = next / up = prev (default)</option>
-                          <option value="1">1 — up = next / down = prev (inverted)</option>
+                          <option value="0">0 — 向下=下一曲 / 向上=上一曲（默认）</option>
+                          <option value="1">1 — 向上=下一曲 / 向下=上一曲（反转）</option>
                         </select>
                       ) : field.kind === 'skip' ? (
                         <select
@@ -306,7 +346,7 @@ export function CarPlayStickView() {
                           onChange={(e) =>
                             updateButton(
                               field.key as 'mfl_skip' | 'panel_skip' | 'mfl_wheel',
-                              e.target.value as SkipButtonAction
+                              e.target.value as SkipButtonAction,
                             )
                           }
                           className="w-full px-2.5 py-2 text-xs font-mono bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
@@ -324,7 +364,7 @@ export function CarPlayStickView() {
                           onChange={(e) =>
                             updateButton(
                               field.key as 'mfl_voice' | 'mfl_tel' | 'mfl_wheel_press',
-                              e.target.value as SingleButtonAction
+                              e.target.value as SingleButtonAction,
                             )
                           }
                           className="w-full px-2.5 py-2 text-xs font-mono bg-white border border-gray-300 rounded-md text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
@@ -344,18 +384,16 @@ export function CarPlayStickView() {
           </section>
         </div>
 
-        {/* Right: Generated CPLSET Tree & File Preview */}
         <section className="lg:col-span-5 bg-white border border-gray-200 rounded-lg overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200">
             <h2 className="text-sm font-semibold text-gray-900">
-              Generated <span className="font-mono">CPLSET/</span> Stick Files
+              生成的 <span className="font-mono">CPLSET/</span> 文件清单
             </h2>
             <p className="mt-0.5 text-xs text-gray-500">
-              Select any file below to inspect, copy, or download for your FAT32 CarPlay USB stick.
+              点击任意文件查看内容、复制或单独下载；也会自动同步打入导出 ZIP。
             </p>
           </div>
 
-          {/* File list */}
           <div className="divide-y divide-gray-100 border-b border-gray-200" data-testid="cpl-file-list">
             {stickFiles.map((file) => {
               const isActive = activeFile?.path === file.path;
@@ -372,14 +410,13 @@ export function CarPlayStickView() {
                 >
                   <span className="text-xs font-mono font-medium truncate">{file.path}</span>
                   <span className="text-[11px] font-mono tabular-nums text-gray-400 shrink-0">
-                    {file.content.length === 0 ? 'flag file (0 B)' : `${file.content.length} B`}
+                    {file.content.length === 0 ? '开关文件 (0 B)' : `${file.content.length} B`}
                   </span>
                 </button>
               );
             })}
           </div>
 
-          {/* Active file inspector */}
           {activeFile && (
             <div className="p-6">
               <div className="flex items-center justify-between gap-2 mb-2">
@@ -400,20 +437,20 @@ export function CarPlayStickView() {
                     ) : (
                       <Copy className="w-3.5 h-3.5" />
                     )}
-                    {copiedPath === activeFile.path ? 'Copied' : 'Copy'}
+                    {copiedPath === activeFile.path ? '已复制' : '复制'}
                   </button>
                   <button
                     type="button"
                     onClick={() =>
                       downloadTextFile(
                         activeFile.path.split('/').pop() || 'config.txt',
-                        activeFile.content
+                        activeFile.content,
                       )
                     }
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-md hover:bg-[#1658B3] cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Download
+                    下载
                   </button>
                 </div>
               </div>
@@ -424,7 +461,7 @@ export function CarPlayStickView() {
               >
                 {activeFile.content.length > 0
                   ? activeFile.content
-                  : '# (Empty flag file — presence on USB stick enables this switch)'}
+                  : '# （空开关文件 — 放在 U 盘 CPLSET/ 目录下即生效）'}
               </pre>
             </div>
           )}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Cpu,
   FileCode2,
+  Lock,
   Menu,
   Monitor,
   Sliders,
@@ -20,6 +21,12 @@ import {
   saveCustomI18nDraft,
   type CplCustomI18n,
 } from './lib/zipPatcher';
+import {
+  loadCplStickConfig,
+  saveCplStickConfig,
+  type CplStickConfig,
+} from './lib/cplConfig';
+import { APP_SIGNATURE } from './lib/signature';
 
 type WorkbenchTab = 'cic-preview' | 'compatibility' | 'android-auto' | 'carplay' | 'codec';
 
@@ -73,10 +80,15 @@ export function App() {
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('cic-preview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [customI18n, setCustomI18n] = useState<CplCustomI18n>(() => loadCustomI18nDraft());
+  const [cplStickConfig, setCplStickConfig] = useState<CplStickConfig>(() => loadCplStickConfig());
 
   useEffect(() => {
     saveCustomI18nDraft(customI18n);
   }, [customI18n]);
+
+  useEffect(() => {
+    saveCplStickConfig(cplStickConfig);
+  }, [cplStickConfig]);
 
   const currentNav = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
 
@@ -147,8 +159,15 @@ export function App() {
           </nav>
         </div>
 
-        {/* Repository scope note */}
-        <div className="p-5 border-t border-gray-200 text-xs text-gray-500 space-y-1.5">
+        {/* Repository scope note & locked signature */}
+        <div className="p-5 border-t border-gray-200 text-xs text-gray-500 space-y-2">
+          <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-gray-100 border border-gray-200 text-gray-800 select-none">
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-500">
+              <Lock className="w-3 h-3 shrink-0 text-gray-500" />
+              固定签名
+            </span>
+            <span className="font-semibold text-xs tracking-wide">{APP_SIGNATURE}</span>
+          </div>
           <div className="font-medium text-gray-700">当前源码版本</div>
           <p className="leading-relaxed">
             CarPlay <span className="font-mono text-gray-700">2026.12.16</span> (#17) · Android Auto{' '}
@@ -215,11 +234,19 @@ export function App() {
               customI18n={customI18n}
               onChangeCustomI18n={setCustomI18n}
               onResetCustom={handleResetCustomI18n}
+              cplStickConfig={cplStickConfig}
+              onOpenCarPlayStick={() => handleSelectTab('carplay')}
             />
           )}
           {activeTab === 'compatibility' && <CompatibilityView />}
           {activeTab === 'android-auto' && <AaGeometryView />}
-          {activeTab === 'carplay' && <CarPlayStickView />}
+          {activeTab === 'carplay' && (
+            <CarPlayStickView
+              config={cplStickConfig}
+              onChangeConfig={setCplStickConfig}
+              onOpenZipPacker={() => handleSelectTab('cic-preview')}
+            />
+          )}
           {activeTab === 'codec' && <ScriptCodecView />}
         </main>
       </div>

@@ -1,0 +1,82 @@
+name: Auto Localize Upstream Release
+
+on:
+  schedule:
+    # Every 6 hours check upstream repo for a new ZIP release
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_repo:
+        description: '源头仓库（owner/repo，留空则使用仓库变量 UPSTREAM_REPO）'
+        required: false
+        type: string
+      tag:
+        description: '指定源头 Release Tag（留空则自动拉取 latest）'
+        required: false
+        type: string
+      preset:
+        description: '汉化文案风格预设'
+        required: false
+        default: 'default-zh'
+        type: choice
+        options:
+          - default-zh
+          - bmw-oem
+          - concise
+      force:
+        description: '如果本仓库已存在同名 -zh Release，是否强制重新打包覆盖'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-localize-release
+  cancel-in-progress: false
+
+jobs:
+  localize-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check upstream release and patch ZIP
+        id: localize
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          UPSTREAM_REPO: ${{ inputs.upstream_repo || vars.UPSTREAM_REPO }}
+          TARGET_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || '' }}
+          PRESET: ${{ inputs.preset || 'default-zh' }}
+          FORCE: ${{ inputs.force && 'true' || 'false' }}
+        run: npx tsx web/scripts/auto-localize-release.ts --out dist-release
+
+      - name: Publish localized ZIP to GitHub Release
+        if: steps.localize.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.localize.outputs.release_tag }}
+          RELEASE_TITLE: ${{ steps.localize.outputs.release_title }}
+          ASSET_PATH: ${{ steps.localize.outputs.asset_path }}
+          NOTES_PATH: ${{ steps.localize.outputs.notes_path }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ASSET_PATH" --clobber
+            gh release edit "$RELEASE_TAG" --title "$RELEASE_TITLE" --notes-file "$NOTES_PATH"
+          else
+            gh release create "$RELEASE_TAG" "$ASSET_PATH" \
+              --title "$RELEASE_TITLE" \
+              --notes-file "$NOTES_PATH"
+          fi

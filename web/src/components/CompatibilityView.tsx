@@ -21,7 +21,7 @@ export function CompatibilityView() {
 
   const filteredBuilds = useMemo(
     () => filterHmiBuilds(HMIMAIN_BUILDS, { query, dspImage, series, plugin }),
-    [query, dspImage, series, plugin]
+    [query, dspImage, series, plugin],
   );
 
   const codingItems = useMemo(() => getCicCodingChecklist(micWiring), [micWiring]);
@@ -52,26 +52,26 @@ export function CompatibilityView() {
   return (
     <div className="space-y-8">
       {/* Summary metrics strip */}
-      <section aria-label="Platform summary" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section aria-label="平台概览" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white border border-gray-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-gray-500">Target Head Unit</p>
+          <p className="text-xs font-medium text-gray-500">目标车机平台</p>
           <p className="mt-1.5 text-lg font-semibold text-gray-900">BMW CIC HIGH</p>
           <p className="mt-1 text-xs text-gray-500">SuperH SH4 · QNX 6.3.2 · TI DM642</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-gray-500">CarPlay HmiMain Builds</p>
+          <p className="text-xs font-medium text-gray-500">CarPlay 兼容固件数</p>
           <p className="mt-1.5 text-2xl font-semibold text-gray-900 font-mono tabular-nums">{carPlayCount}</p>
-          <p className="mt-1 text-xs text-gray-500">L6 &amp; L5 builds · 5 DSP images</p>
+          <p className="mt-1 text-xs text-gray-500">L6 &amp; L5 版本 · 5 种 DSP 镜像</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-gray-500">Android Auto Profiles</p>
+          <p className="text-xs font-medium text-gray-500">Android Auto 配置文件</p>
           <p className="mt-1.5 text-2xl font-semibold text-gray-900 font-mono tabular-nums">{androidAutoCount}</p>
           <p className="mt-1 text-xs text-gray-500">C1A &amp; C16A · DSP 2363004</p>
         </div>
         <div className="bg-white border border-gray-200 rounded-lg p-5">
-          <p className="text-xs font-medium text-gray-500">Wireless Dongle Chipset</p>
+          <p className="text-xs font-medium text-gray-500">无线网卡芯片</p>
           <p className="mt-1.5 text-lg font-semibold text-gray-900 font-mono">RTL8821CU</p>
-          <p className="mt-1 text-xs text-gray-500">Wi-Fi + BT · e.g. Archer T2UB Nano</p>
+          <p className="mt-1 text-xs text-gray-500">Wi-Fi + 蓝牙 · 例 Archer T2UB Nano</p>
         </div>
       </section>
 
@@ -80,16 +80,16 @@ export function CompatibilityView() {
         <div className="px-6 py-5 border-b border-gray-200 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
           <div className="min-w-0">
             <h2 id="coding-heading" className="text-base font-semibold text-gray-900">
-              Required CIC Coding Parameters
+              CIC 必备编码参数
             </h2>
             <p className="mt-1 text-sm text-gray-600">
-              Code <span className="font-mono text-gray-800">CIC / HU_CIC</span> with NCS Expert (E-series) or E-Sys / BimmerCode (F-series).
+              使用 NCS Expert（E 系）或 E-Sys / BimmerCode（F 系）对 <span className="font-mono text-gray-800">CIC / HU_CIC</span> 进行编码。
             </p>
           </div>
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
             <div
               role="group"
-              aria-label="Microphone wiring configuration"
+              aria-label="麦克风接线方式"
               className="inline-flex items-center p-1 bg-gray-100 rounded-lg shrink-0"
             >
               <button
@@ -101,7 +101,7 @@ export function CompatibilityView() {
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
-                Mic via MOST
+                经 MOST 光纤麦克风
               </button>
               <button
                 type="button"
@@ -112,7 +112,7 @@ export function CompatibilityView() {
                     : 'text-gray-600 hover:text-gray-900'
                 }`}
               >
-                Mic Direct to CIC
+                直连 CIC 主机麦克风
               </button>
             </div>
             <button
@@ -121,7 +121,7 @@ export function CompatibilityView() {
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {copiedCoding ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-              {copiedCoding ? 'Copied' : 'Copy Coding'}
+              {copiedCoding ? '已复制' : '复制编码清单'}
             </button>
           </div>
         </div>
@@ -130,10 +130,10 @@ export function CompatibilityView() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50/70 text-xs font-medium text-gray-500">
-                <th className="py-3 px-6">Parameter</th>
-                <th className="py-3 px-6">Target Value</th>
-                <th className="py-3 px-6">Requirement</th>
-                <th className="py-3 px-6">Purpose</th>
+                <th className="py-3 px-6">编码参数</th>
+                <th className="py-3 px-6">目标值</th>
+                <th className="py-3 px-6">要求</th>
+                <th className="py-3 px-6">说明</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 text-sm">
@@ -146,7 +146,7 @@ export function CompatibilityView() {
                     {item.value}
                   </td>
                   <td className="py-3.5 px-6 text-xs text-gray-600 whitespace-nowrap">
-                    {item.required ? 'Mandatory' : 'Match vehicle wiring'}
+                    {item.required ? '必改' : '按实车接线匹配'}
                   </td>
                   <td className="py-3.5 px-6 text-gray-600">{item.reason}</td>
                 </tr>
@@ -162,15 +162,14 @@ export function CompatibilityView() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div>
               <h2 id="matrix-heading" className="text-base font-semibold text-gray-900">
-                Supported HmiMain &amp; DM642 DSP Firmware Matrix
+                支持的 HmiMain 与 DM642 DSP 固件列表
               </h2>
               <p className="mt-1 text-sm text-gray-600">
-                Showing{' '}
+                当前显示{' '}
                 <span className="font-mono tabular-nums font-medium text-gray-900">
                   {filteredBuilds.length}
                 </span>{' '}
-                of{' '}
-                <span className="font-mono tabular-nums">{HMIMAIN_BUILDS.length}</span> known builds. NBT, EVO, and CIC MID are not supported.
+                / <span className="font-mono tabular-nums">{HMIMAIN_BUILDS.length}</span> 个已知版本。不支持 NBT、EVO 与 CIC MID。
               </p>
             </div>
             {(query || dspImage !== 'all' || series !== 'all' || plugin !== 'all') && (
@@ -180,7 +179,7 @@ export function CompatibilityView() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 hover:text-gray-900 border border-gray-300 rounded-lg hover:bg-gray-50 whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                Clear Filters
+                清空筛选
               </button>
             )}
           </div>
@@ -190,29 +189,29 @@ export function CompatibilityView() {
             <div className="relative flex-1 min-w-[220px]">
               <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <label htmlFor="hmi-search" className="sr-only">
-                Search HmiMain build or chassis
+                搜索 HmiMain 版本或车型
               </label>
               <input
                 id="hmi-search"
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search build (e.g. 1121A, C16A, E60, 2356132)..."
+                placeholder="搜索版本号或车型（如 1121A、C16A、E60、2356132）..."
                 className="w-full pl-9 pr-3 py-2 text-sm bg-white border border-gray-300 rounded-lg text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
               />
             </div>
 
             <div
               role="group"
-              aria-label="Filter by plugin support"
+              aria-label="按插件支持筛选"
               className="inline-flex items-center p-1 bg-gray-100 rounded-lg overflow-x-auto"
             >
               {(
                 [
-                  { id: 'all', label: 'All Builds' },
+                  { id: 'all', label: '全部版本' },
                   { id: 'carplay', label: 'CarPlay' },
                   { id: 'android-auto', label: 'Android Auto' },
-                  { id: 'both', label: 'Both Plugins' },
+                  { id: 'both', label: '双插件兼容' },
                 ] as const
               ).map((tab) => (
                 <button
@@ -232,7 +231,7 @@ export function CompatibilityView() {
 
             <div className="flex items-center gap-2">
               <label htmlFor="dsp-filter" className="sr-only">
-                Filter by DSP image size
+                按 DSP 镜像大小筛选
               </label>
               <select
                 id="dsp-filter"
@@ -240,16 +239,16 @@ export function CompatibilityView() {
                 onChange={(e) => setDspImage(e.target.value as DspImageSize | 'all')}
                 className="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded-lg text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
               >
-                <option value="all">All DSP Images</option>
+                <option value="all">全部 DSP 镜像</option>
                 {DSP_IMAGE_OPTIONS.map((size) => (
                   <option key={size} value={size}>
-                    DSP {size} bytes
+                    DSP {size} 字节
                   </option>
                 ))}
               </select>
 
               <label htmlFor="series-filter" className="sr-only">
-                Filter by CIC series
+                按 CIC 系列筛选
               </label>
               <select
                 id="series-filter"
@@ -257,9 +256,9 @@ export function CompatibilityView() {
                 onChange={(e) => setSeries(e.target.value as CicSeries | 'all')}
                 className="px-3 py-2 text-xs font-medium bg-white border border-gray-300 rounded-lg text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
               >
-                <option value="all">All Series</option>
-                <option value="L6">L6 (E-series)</option>
-                <option value="L5">L5 (F-series)</option>
+                <option value="all">全部系列</option>
+                <option value="L6">L6 (E 系)</option>
+                <option value="L5">L5 (F 系)</option>
               </select>
             </div>
           </div>
@@ -267,16 +266,16 @@ export function CompatibilityView() {
 
         {filteredBuilds.length === 0 ? (
           <div className="px-6 py-12 text-center">
-            <p className="text-sm font-medium text-gray-900">No HmiMain builds match your filters</p>
+            <p className="text-sm font-medium text-gray-900">未找到符合条件的 HmiMain 版本</p>
             <p className="mt-1 text-xs text-gray-500">
-              Try clearing your search query or dump your car&apos;s <span className="font-mono">/dev/fs0</span> using the read-only FS0 script in Script Codec.
+              可尝试清空筛选条件，或在「脚本加解密」页面使用只读 FS0 提取脚本导出现车 <span className="font-mono">/dev/fs0</span>。
             </p>
             <button
               type="button"
               onClick={resetFilters}
               className="mt-4 px-4 py-2 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] transition-colors cursor-pointer"
             >
-              Reset Filters
+              重置筛选
             </button>
           </div>
         ) : (
@@ -284,13 +283,13 @@ export function CompatibilityView() {
             <table className="w-full text-left border-collapse" data-testid="compatibility-table">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50/70 text-xs font-medium text-gray-500">
-                  <th className="py-3 px-6">HmiMain Build</th>
-                  <th className="py-3 px-4">Series</th>
-                  <th className="py-3 px-4">Build Date</th>
-                  <th className="py-3 px-4 text-right">DSP Image (bytes)</th>
+                  <th className="py-3 px-6">HmiMain 版本</th>
+                  <th className="py-3 px-4">系列</th>
+                  <th className="py-3 px-4">构建日期</th>
+                  <th className="py-3 px-4 text-right">DSP 镜像 (字节)</th>
                   <th className="py-3 px-4">CarPlay</th>
                   <th className="py-3 px-4">Android Auto</th>
-                  <th className="py-3 px-6">Notes</th>
+                  <th className="py-3 px-6">备注</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200 text-sm">
@@ -310,16 +309,16 @@ export function CompatibilityView() {
                     </td>
                     <td className="py-3 px-4 text-xs whitespace-nowrap">
                       {row.carPlaySupported ? (
-                        <span className="font-medium text-green-700">Supported</span>
+                        <span className="font-medium text-green-700">支持</span>
                       ) : (
-                        <span className="text-gray-400">Not listed</span>
+                        <span className="text-gray-400">未列出</span>
                       )}
                     </td>
                     <td className="py-3 px-4 text-xs whitespace-nowrap">
                       {row.androidAutoSupported ? (
-                        <span className="font-medium text-green-700">Supported</span>
+                        <span className="font-medium text-green-700">支持</span>
                       ) : (
-                        <span className="text-gray-400">Shift profile</span>
+                        <span className="text-gray-400">偏移配置</span>
                       )}
                     </td>
                     <td className="py-3 px-6 text-xs text-gray-600 max-w-xs">

@@ -8,7 +8,8 @@
     "build": "vite build --config web/vite.config.ts",
     "preview": "vite preview --config web/vite.config.ts --host 0.0.0.0 --port 3000",
     "lint": "tsc -p web/tsconfig.json --noEmit",
-    "test": "tsx --test web/src/lib/workbench.test.ts"
+    "test": "tsx --test web/src/lib/workbench.test.ts",
+    "localize-zip": "tsx web/scripts/auto-localize-release.ts"
   },
   "dependencies": {
     "jszip": "^3.10.2",

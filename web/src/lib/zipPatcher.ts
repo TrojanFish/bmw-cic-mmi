@@ -1,6 +1,8 @@
 import JSZip from 'jszip';
 import { CPL_STATUS_ENTRIES, CPL_WORDS } from './cicI18nData';
 import { ORIG_CPL_TR_BY_ID, ORIG_CPL_WORDS_BLOCK } from './cplOrigTrData';
+import type { CplStickFile } from './cplConfig';
+import { APP_SIGNATURE, SIGNATURE_FILE_PATH, buildSignatureFileContent } from './signature';
 
 export const CPL_WORD_KEYS = [
   'connect',
@@ -551,6 +553,7 @@ export interface ZipPatchResult {
   fileReports: FilePatchReport[];
   warnings: string[];
   errors: string[];
+  signature: typeof APP_SIGNATURE;
 }
 
 function applySh4LangPatch(bytes: Uint8Array, scan: BinaryScanInfo): boolean {
@@ -577,6 +580,7 @@ export async function patchZipPackage(
   inspect: ZipInspectResult,
   custom: CplCustomI18n,
   outputFilename?: string,
+  cplStickFiles?: CplStickFile[],
 ): Promise<ZipPatchResult> {
   const zip = await JSZip.loadAsync(inspect.rawData);
   const wordsReport = buildCplWordsPayload(custom.words, CPL_WORDS_BUFFER_BYTES);
@@ -740,6 +744,46 @@ export async function patchZipPackage(
     });
   }
 
+  // 4. Sync CPLSET/ USB configuration files directly into the exported ZIP
+  if (cplStickFiles && cplStickFiles.length > 0) {
+    const staleTogglePaths = [
+      'CPLSET/autostart.on',
+      'CPLSET/autostart.off',
+      'CPLSET/mirror.on',
+      'CPLSET/mirror.off',
+      'CPLSET/logs.on',
+      'CPLSET/logs.off',
+      'CPLSET/nosvs.on',
+    ];
+    for (const togglePath of staleTogglePaths) {
+      zip.remove(togglePath);
+    }
+    let totalStickBytes = 0;
+    for (const f of cplStickFiles) {
+      zip.file(f.path, f.content);
+      totalStickBytes += utf8ByteLength(f.content);
+    }
+    fileReports.push({
+      path: 'CPLSET/*',
+      status: 'patched',
+      detail: `已自动同步 ${cplStickFiles.length} 个 CarPlay U 盘配置文件（buttons / maxfps / drive / name / 开关）`,
+      beforeBytes: 0,
+      afterBytes: totalStickBytes,
+    });
+  }
+
+  // 5. Always embed immutable signature file ('抖音SR'), non-editable via UI
+  const sigContent = buildSignatureFileContent(inspect.filename);
+  const sigBytes = utf8ByteLength(sigContent);
+  zip.file(SIGNATURE_FILE_PATH, sigContent);
+  fileReports.push({
+    path: SIGNATURE_FILE_PATH,
+    status: 'patched',
+    detail: `固定签名：${APP_SIGNATURE}（不可通过页面修改）`,
+    beforeBytes: 0,
+    afterBytes: sigBytes,
+  });
+
   const outputBytes = await zip.generateAsync({
     type: 'uint8array',
     compression: 'DEFLATE',
@@ -762,5 +806,6 @@ export async function patchZipPackage(
     fileReports,
     warnings,
     errors,
+    signature: APP_SIGNATURE,
   };
 }

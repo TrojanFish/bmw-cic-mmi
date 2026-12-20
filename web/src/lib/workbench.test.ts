@@ -43,11 +43,17 @@ import {
   translateCplStatus,
 } from './cicSimulator';
 import {
+  buildCplWordsPayload,
   createDefaultCustomI18n,
   findSubarray,
   inspectZipPackage,
   patchZipPackage,
 } from './zipPatcher';
+import {
+  I18N_STYLE_PRESETS,
+  exportCustomI18nJson,
+  parseCustomI18nJson,
+} from './i18nPresets';
 
 test('transformCicScript matches aa/tools/encdec_sh.py golden vector byte-for-byte', () => {
   const input = new TextEncoder().encode('#!/bin/ksh\n');
@@ -221,4 +227,65 @@ test('zipPatcher localizes real cic_install-2026.12.16.zip with exact ELF size p
   assert.equal(reInspect.cpSo.cicLangState, 'patched');
   assert.equal(reInspect.libSo.cicLangState, 'patched');
 });
+
+test('all built-in i18n style presets fit binary byte limits without overflow', async () => {
+  const raw = fs.readFileSync('cic_install-2026.12.16.zip');
+  const inspect = await inspectZipPackage(raw, 'cic_install-2026.12.16.zip');
+  const base = createDefaultCustomI18n();
+
+  assert.equal(I18N_STYLE_PRESETS.length, 4);
+  for (const preset of I18N_STYLE_PRESETS) {
+    const cfg = preset.build(base);
+    const wordsPayload = buildCplWordsPayload(cfg.words);
+    assert.equal(wordsPayload.overflow, false, `${preset.id} kCplWords overflowed`);
+
+    const result = await patchZipPackage(inspect, cfg, `out-${preset.id}.zip`);
+    assert.equal(result.errors.length, 0, `${preset.id} errors: ${result.errors.join('; ')}`);
+    assert.equal(result.trPatchedCount, 92, `${preset.id} did not patch all 92 entries`);
+  }
+});
+
+test('exportCustomI18nJson and parseCustomI18nJson round-trip custom strings', () => {
+  const custom = createDefaultCustomI18n();
+  custom.pluginTitle = '宝马 CarPlay';
+  custom.words.connect = '连接手机';
+  custom.statuses.CPL_MSG_STATE_RUNNING = 'CarPlay 运行中';
+  custom.forceLangChannel = false;
+  custom.patchXml = true;
+
+  const json = exportCustomI18nJson(custom);
+  assert.ok(json.includes('"signature": "抖音SR"'));
+  const tamperedJson = json.replace('抖音SR', 'fake-sig');
+  const restored = parseCustomI18nJson(tamperedJson);
+  assert.deepEqual(restored, custom);
+  assert.ok(exportCustomI18nJson(restored).includes('"signature": "抖音SR"'));
+});
+
+test('patchZipPackage bundles CPLSET config files and removes stale toggle flags', async () => {
+  const raw = fs.readFileSync('cic_install-2026.12.16.zip');
+  const inspect = await inspectZipPackage(raw, 'cic_install-2026.12.16.zip');
+  const custom = createDefaultCustomI18n();
+  const stickFiles = generateCplStickFiles({
+    ...DEFAULT_CPL_CONFIG,
+    logs: false,
+    nosvs: true,
+    maxFps: 30,
+  });
+
+  const result = await patchZipPackage(inspect, custom, 'cic_install-cplset.zip', stickFiles);
+  assert.equal(result.errors.length, 0);
+
+  const outZip = await JSZip.loadAsync(result.outputBytes);
+  assert.equal(outZip.file('CPLSET/logs.on'), null);
+  assert.ok(outZip.file('CPLSET/logs.off'));
+  assert.ok(outZip.file('CPLSET/nosvs.on'));
+  assert.ok(outZip.file('CPLSET/buttons.txt'));
+  assert.equal(await outZip.file('CPLSET/maxfps.txt')!.async('text'), '30\n');
+  assert.equal(result.signature, '抖音SR');
+  const sigText = await outZip.file('SIGNATURE.txt')!.async('text');
+  assert.ok(sigText.includes('抖音SR'));
+  assert.ok(result.fileReports.some((r) => r.path === 'SIGNATURE.txt' && r.status === 'patched'));
+  assert.ok(result.fileReports.some((r) => r.path === 'CPLSET/*' && r.status === 'patched'));
+});
+
 

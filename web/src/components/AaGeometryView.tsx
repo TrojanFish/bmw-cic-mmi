@@ -54,13 +54,11 @@ export function AaGeometryView() {
     setActivePresetId('normal');
   };
 
-  // Percentage coordinates for the 1280x480 CIC screen preview
   const destLeftPct = Math.max(0, Math.min(100, (config.dx / CIC_SCREEN_WIDTH) * 100));
   const destTopPct = Math.max(0, Math.min(100, (config.dy / CIC_SCREEN_HEIGHT) * 100));
   const destWidthPct = Math.max(0, Math.min(100 - destLeftPct, (config.dw / CIC_SCREEN_WIDTH) * 100));
   const destHeightPct = Math.max(0, Math.min(100 - destTopPct, (config.dh / CIC_SCREEN_HEIGHT) * 100));
 
-  // Percentage coordinates for the 800x480 Android Auto stream preview
   const aaLeftPct = Math.max(0, Math.min(100, (metrics.activeAaX / AA_STREAM_WIDTH) * 100));
   const aaTopPct = Math.max(0, Math.min(100, (metrics.activeAaY / AA_STREAM_HEIGHT) * 100));
   const aaWidthPct = Math.max(0, Math.min(100 - aaLeftPct, (metrics.activeAaWidth / AA_STREAM_WIDTH) * 100));
@@ -71,18 +69,17 @@ export function AaGeometryView() {
   const cropWidthPct = Math.max(0, Math.min(100 - cropLeftPct, (config.sw / AA_STREAM_WIDTH) * 100));
   const cropHeightPct = Math.max(0, Math.min(100 - cropTopPct, (config.sh / AA_STREAM_HEIGHT) * 100));
 
-  // Circle aspect preview (shows whether round AA icons stay circular or stretch horizontally)
   const circleScaleX = Math.max(0.5, Math.min(2.0, metrics.aspectDistortion));
 
   return (
     <div className="space-y-6">
       {/* Preset selector bar */}
-      <section aria-label="Geometry presets" className="bg-white border border-gray-200 rounded-lg p-5">
+      <section aria-label="画面几何预设" className="bg-white border border-gray-200 rounded-lg p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-gray-900">Display &amp; Scaling Presets</h2>
+            <h2 className="text-base font-semibold text-gray-900">显示与缩放预设</h2>
             <p className="mt-0.5 text-sm text-gray-600">
-              Select a built-in AAPlugin geometry mode or the proportional 8:3 E60 LCI full-screen profile.
+              选择 AAPlugin 内置画面模式，或使用适合 E60 LCI 的 8:3 等比全屏方案。
             </p>
           </div>
           <button
@@ -91,7 +88,7 @@ export function AaGeometryView() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Reset Defaults
+            恢复默认
           </button>
         </div>
 
@@ -122,36 +119,35 @@ export function AaGeometryView() {
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-2 mb-5">
           <div>
             <h2 id="screen-sim-heading" className="text-base font-semibold text-gray-900">
-              Live BMW CIC HIGH 1280×480 Display Simulator
+              BMW CIC HIGH 1280×480 实时画面模拟
             </h2>
             <p className="mt-0.5 text-xs text-gray-500">
-              8:3 native widescreen viewport · Effective AA area{' '}
+              8:3 原生宽屏视口 · 有效 AA 区域{' '}
               <span className="font-mono tabular-nums text-gray-800">
                 {metrics.activeAaWidth}×{metrics.activeAaHeight}
               </span>{' '}
-              · Upscale{' '}
+              · 缩放倍率{' '}
               <span className="font-mono tabular-nums text-gray-800">
-                {metrics.scaleX.toFixed(2)}× H / {metrics.scaleY.toFixed(2)}× V
+                {metrics.scaleX.toFixed(2)}× 横 / {metrics.scaleY.toFixed(2)}× 纵
               </span>
             </p>
           </div>
           <div className="text-xs font-mono tabular-nums text-gray-700">
-            Aspect ratio factor:{' '}
+            比例畸变系数：{' '}
             <span
               data-testid="aa-distortion-value"
               className={metrics.isProportional ? 'font-semibold text-green-700' : 'font-semibold text-amber-700'}
             >
-              {metrics.aspectDistortion.toFixed(2)}× ({metrics.isProportional ? 'Proportional' : 'Stretched'})
+              {metrics.aspectDistortion.toFixed(2)}×（{metrics.isProportional ? '等比例' : '已拉伸'}）
             </span>
           </div>
         </div>
 
-        {/* Simulated Hardware Display Frame (1280x480 = 8:3) */}
         <div className="bg-[#0F172A] rounded-lg p-4 border border-slate-800 max-w-[860px]">
           <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-2">
-            <span>CIC HIGH DISPLAY · 1280 × 480 (8:3)</span>
+            <span>CIC HIGH 屏幕 · 1280 × 480 (8:3)</span>
             <span className="tabular-nums">
-              Coverage: {metrics.screenCoveragePct.toFixed(0)}% · Rail: {config.driverSide === 'right' ? 'Right (RHD)' : 'Left (LHD)'}
+              画面占比：{metrics.screenCoveragePct.toFixed(0)}% · 导航栏：{config.driverSide === 'right' ? '右侧 (右舵)' : '左侧 (左舵)'}
             </span>
           </div>
 
@@ -160,7 +156,6 @@ export function AaGeometryView() {
             className="relative w-full bg-[#050811] border border-slate-700 overflow-hidden rounded"
             style={{ aspectRatio: '1280 / 480' }}
           >
-            {/* Subtle unallocated canvas grid lines */}
             <div
               className="absolute inset-0 opacity-20 pointer-events-none"
               style={{
@@ -170,7 +165,6 @@ export function AaGeometryView() {
               }}
             />
 
-            {/* Projected Android Auto destination rectangle */}
             <div
               className="absolute bg-[#111C33] border border-[#3B82F6] transition-all duration-150 flex"
               style={{
@@ -181,7 +175,6 @@ export function AaGeometryView() {
                 flexDirection: config.driverSide === 'right' ? 'row-reverse' : 'row',
               }}
             >
-              {/* Simulated Android Auto navigation rail */}
               <div className="w-[10%] min-w-[28px] max-w-[56px] bg-[#0B1221] border-x border-slate-700/80 flex flex-col items-center justify-between py-2">
                 <div className="w-3.5 h-3.5 rounded-full border border-sky-400/80" />
                 <div className="space-y-1.5">
@@ -192,31 +185,29 @@ export function AaGeometryView() {
                 <div className="text-[9px] font-mono text-slate-400 tabular-nums">12:00</div>
               </div>
 
-              {/* Simulated Android Auto map + circular icon distortion probe */}
               <div className="flex-1 p-3 flex items-center justify-between gap-3 overflow-hidden">
                 <div className="space-y-1 min-w-0">
                   <div className="text-xs font-medium text-slate-100 truncate">
                     Android Auto ({config.dw}×{config.dh})
                   </div>
                   <div className="text-[11px] font-mono text-slate-400 tabular-nums truncate">
-                    src {config.sx},{config.sy} {config.sw}×{config.sh} → dst {config.dx},{config.dy}
+                    源 {config.sx},{config.sy} {config.sw}×{config.sh} → 目标 {config.dx},{config.dy}
                   </div>
                   <div className="text-[11px] text-slate-400 truncate">
-                    DPI {config.useCustomVideo ? config.dpi : 140} · GPS {config.useCicGps ? 'CIC' : 'Phone'}
+                    DPI {config.useCustomVideo ? config.dpi : 140} · GPS {config.useCicGps ? '车机' : '手机'}
                   </div>
                 </div>
 
-                {/* Aspect distortion visual gauge: stays round at 1.00x, stretches horizontally if distorted */}
                 <div className="hidden sm:flex flex-col items-center shrink-0 pr-2">
                   <div className="w-12 h-12 flex items-center justify-center">
                     <div
                       className="w-8 h-8 rounded-full border-2 border-sky-400 bg-sky-500/15 transition-transform duration-150"
                       style={{ transform: `scaleX(${circleScaleX})` }}
-                      title="Round icon aspect ratio preview"
+                      title="圆形图标变形预览"
                     />
                   </div>
                   <span className="text-[10px] font-mono text-slate-400 tabular-nums">
-                    {metrics.isProportional ? '1:1 circle' : `${metrics.aspectDistortion.toFixed(2)}× oval`}
+                    {metrics.isProportional ? '1:1 正圆' : `${metrics.aspectDistortion.toFixed(2)}× 椭圆`}
                   </span>
                 </div>
               </div>
@@ -224,17 +215,15 @@ export function AaGeometryView() {
           </div>
         </div>
 
-        {/* Secondary row: 800x480 Phone Stream + Validation Alerts */}
         <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5">
             <div className="text-xs font-medium text-gray-700 mb-2">
-              Phone 800×480 H.264 Stream &amp; Crop Window
+              手机 800×480 H.264 码流与裁剪区域
             </div>
             <div
               className="relative w-full bg-slate-900 rounded border border-slate-700 overflow-hidden"
               style={{ aspectRatio: '800 / 480' }}
             >
-              {/* Active AA UI drawn by phone */}
               <div
                 className="absolute bg-sky-500/20 border border-sky-400/70"
                 style={{
@@ -249,7 +238,6 @@ export function AaGeometryView() {
                 </span>
               </div>
 
-              {/* geom.txt crop rectangle */}
               <div
                 className="absolute border-2 border-dashed border-amber-400 pointer-events-none"
                 style={{
@@ -261,17 +249,17 @@ export function AaGeometryView() {
               />
             </div>
             <div className="mt-2 flex items-center gap-4 text-xs text-gray-500">
-              <span>Solid blue: Phone AA UI region</span>
+              <span>蓝色实框：手机 AA 有效界面</span>
               <span aria-hidden="true">·</span>
-              <span>Dashed amber: geom.txt crop</span>
+              <span>琥珀虚框：geom.txt 裁剪区</span>
             </div>
           </div>
 
           <div className="lg:col-span-7 space-y-3">
-            <div className="text-xs font-medium text-gray-700">Validation &amp; Hardware Checks</div>
+            <div className="text-xs font-medium text-gray-700">校验与硬件限制检查</div>
             {metrics.issues.length === 0 ? (
               <div className="p-3.5 rounded-lg border border-green-200 bg-green-50/60 text-xs text-green-900">
-                <span className="font-semibold">Valid configuration:</span> Crop and destination bounds fit within 800×480 and 1280×480 with no E60 scaler conflicts.
+                <span className="font-semibold">配置有效：</span>裁剪与目标坐标均在 800×480 与 1280×480 范围内，无 E60 缩放器冲突。
               </div>
             ) : (
               <ul className="space-y-2" data-testid="aa-validation-list">
@@ -288,7 +276,7 @@ export function AaGeometryView() {
                     <div>
                       <span className="font-mono font-semibold">{issue.field}</span>{' '}
                       <span className="font-semibold">
-                        ({issue.severity === 'error' ? 'Error' : 'Warning'}):
+                        （{issue.severity === 'error' ? '错误' : '警告'}）：
                       </span>{' '}
                       {issue.message}
                     </div>
@@ -297,11 +285,10 @@ export function AaGeometryView() {
               </ul>
             )}
 
-            {/* Live Telnet test command */}
             <div className="pt-2">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs font-medium text-gray-700">
-                  Live CIC Telnet Test Command (reconnect AA to apply)
+                  CIC Telnet 实时测试命令（重新连接 AA 后生效）
                 </span>
                 <button
                   type="button"
@@ -309,7 +296,7 @@ export function AaGeometryView() {
                   className="inline-flex items-center gap-1 text-xs font-medium text-[#1C69D4] hover:text-[#1658B3] cursor-pointer"
                 >
                   {copiedKey === 'telnet' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedKey === 'telnet' ? 'Copied' : 'Copy'}
+                  {copiedKey === 'telnet' ? '已复制' : '复制'}
                 </button>
               </div>
               <pre className="p-3 rounded-lg bg-gray-900 text-gray-100 text-xs font-mono overflow-x-auto">
@@ -322,27 +309,25 @@ export function AaGeometryView() {
 
       {/* Parameter Editor + Generated Files */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Controls */}
         <section className="lg:col-span-7 bg-white border border-gray-200 rounded-lg divide-y divide-gray-200">
-          {/* geom.txt */}
           <div className="p-6">
             <h3 className="text-sm font-semibold text-gray-900">
-              Viewport &amp; Crop Geometry (<span className="font-mono">geom.txt</span>)
+              视口与裁剪几何（<span className="font-mono">geom.txt</span>）
             </h3>
             <p className="mt-1 text-xs text-gray-500">
-              Source crop inside the 800×480 stream (<span className="font-mono">sx sy sw sh</span>) mapped to CIC screen coordinates (<span className="font-mono">dx dy dw dh</span>).
+              定义 800×480 源画面裁剪区（<span className="font-mono">sx sy sw sh</span>）到 CIC 屏幕坐标（<span className="font-mono">dx dy dw dh</span>）的映射。
             </p>
             <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
               {(
                 [
-                  { key: 'sx', label: 'Source X (sx)' },
-                  { key: 'sy', label: 'Source Y (sy)' },
-                  { key: 'sw', label: 'Source W (sw)' },
-                  { key: 'sh', label: 'Source H (sh)' },
-                  { key: 'dx', label: 'Dest X (dx)' },
-                  { key: 'dy', label: 'Dest Y (dy)' },
-                  { key: 'dw', label: 'Dest W (dw)' },
-                  { key: 'dh', label: 'Dest H (dh)' },
+                  { key: 'sx', label: '源 X (sx)' },
+                  { key: 'sy', label: '源 Y (sy)' },
+                  { key: 'sw', label: '源宽 (sw)' },
+                  { key: 'sh', label: '源高 (sh)' },
+                  { key: 'dx', label: '目标 X (dx)' },
+                  { key: 'dy', label: '目标 Y (dy)' },
+                  { key: 'dw', label: '目标宽 (dw)' },
+                  { key: 'dh', label: '目标高 (dh)' },
                 ] as const
               ).map((field) => (
                 <div key={field.key}>
@@ -364,15 +349,14 @@ export function AaGeometryView() {
             </div>
           </div>
 
-          {/* video.txt */}
           <div className="p-6">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900">
-                  Phone Stream Margins &amp; DPI (<span className="font-mono">video.txt</span>)
+                  手机码流边距与 DPI（<span className="font-mono">video.txt</span>）
                 </h3>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  When enabled, the phone centres its UI area instead of drawing at top-left.
+                  启用后手机会将 UI 居中绘制，而非默认贴左上角。
                 </p>
               </div>
               <label className="inline-flex items-center gap-2 text-xs font-medium text-gray-800 cursor-pointer shrink-0">
@@ -385,7 +369,7 @@ export function AaGeometryView() {
                   }}
                   className="w-4 h-4 rounded border-gray-300 text-[#1C69D4] focus:ring-[#1C69D4]"
                 />
-                Include video.txt
+                生成 video.txt
               </label>
             </div>
 
@@ -432,11 +416,10 @@ export function AaGeometryView() {
             </div>
           </div>
 
-          {/* Latency, Driver Side, GPS */}
           <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-6">
             <div>
               <h3 className="text-sm font-semibold text-gray-900">
-                DSP Video Lead (<span className="font-mono">vlead_ms.txt</span>)
+                DSP 视频缓冲延时（<span className="font-mono">vlead_ms.txt</span>）
               </h3>
               <div className="mt-3 flex items-center gap-2">
                 <button
@@ -448,7 +431,7 @@ export function AaGeometryView() {
                       : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                   }`}
                 >
-                  Timed (ms)
+                  定时缓冲 (ms)
                 </button>
                 <button
                   type="button"
@@ -459,13 +442,13 @@ export function AaGeometryView() {
                       : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
                   }`}
                 >
-                  Experimental nopts
+                  实验性 nopts
                 </button>
               </div>
               {config.leadMode === 'ms' && (
                 <div className="mt-3">
                   <label htmlFor="aa-vlead" className="block text-xs text-gray-600 mb-1">
-                    Lead buffer: <span className="font-mono tabular-nums font-medium text-gray-900">{config.vleadMs} ms</span>
+                    缓冲时间：<span className="font-mono tabular-nums font-medium text-gray-900">{config.vleadMs} ms</span>
                   </label>
                   <input
                     id="aa-vlead"
@@ -486,14 +469,14 @@ export function AaGeometryView() {
                   onChange={(e) => setConfig((prev) => ({ ...prev, dbg100: e.target.checked }))}
                   className="w-4 h-4 rounded border-gray-300 text-[#1C69D4]"
                 />
-                Append <span className="font-mono">dbg100</span> (DSP debug first 8s)
+                附加 <span className="font-mono">dbg100</span>（前 8 秒输出 DSP 调试日志）
               </label>
             </div>
 
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-semibold text-gray-900">
-                  Driver Position (<span className="font-mono">driver.txt</span>)
+                  驾驶位方向（<span className="font-mono">driver.txt</span>）
                 </h3>
                 <div className="mt-2 inline-flex p-1 bg-gray-100 rounded-lg">
                   <button
@@ -505,7 +488,7 @@ export function AaGeometryView() {
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    Left-Hand Drive
+                    左舵 (LHD)
                   </button>
                   <button
                     type="button"
@@ -516,14 +499,14 @@ export function AaGeometryView() {
                         : 'text-gray-600 hover:text-gray-900'
                     }`}
                   >
-                    Right-Hand Drive
+                    右舵 (RHD)
                   </button>
                 </div>
               </div>
 
               <div>
                 <h3 className="text-sm font-semibold text-gray-900">
-                  Vehicle GPS Forwarding (<span className="font-mono">gps.txt</span>)
+                  原车 GPS 转发（<span className="font-mono">gps.txt</span>）
                 </h3>
                 <label className="mt-2 inline-flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
                   <input
@@ -532,21 +515,20 @@ export function AaGeometryView() {
                     onChange={(e) => setConfig((prev) => ({ ...prev, useCicGps: e.target.checked }))}
                     className="w-4 h-4 rounded border-gray-300 text-[#1C69D4]"
                   />
-                  Send CIC dead-reckoning position to phone
+                  将 CIC 惯导定位数据转发给手机
                 </label>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Right: Stick root files */}
         <section className="lg:col-span-5 bg-white border border-gray-200 rounded-lg overflow-hidden">
           <div className="px-6 py-4 border-b border-gray-200">
             <h3 className="text-sm font-semibold text-gray-900">
-              Generated USB Stick Root Settings
+              生成的 U 盘根目录配置文件
             </h3>
             <p className="mt-0.5 text-xs text-gray-500">
-              Place in the FAT32 root beside <span className="font-mono">copie_scr.sh</span> and <span className="font-mono">AAP/</span>. Copied to <span className="font-mono">/mnt/hbdebug/aap/</span> without reboot.
+              放入 FAT32 U 盘根目录与 <span className="font-mono">copie_scr.sh</span> 和 <span className="font-mono">AAP/</span> 同级，插上即同步至 <span className="font-mono">/mnt/hbdebug/aap/</span>（无需重启）。
             </p>
           </div>
 
@@ -560,14 +542,14 @@ export function AaGeometryView() {
                     </span>
                     <span className="text-xs text-gray-400" aria-hidden="true">·</span>
                     <span className={`text-xs ${file.active ? 'text-[#1C69D4] font-medium' : 'text-gray-500'}`}>
-                      {file.active ? 'Custom' : 'Default'}
+                      {file.active ? '自定义' : '默认'}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => handleCopy(file.filename, file.content)}
-                      aria-label={`Copy ${file.filename}`}
+                      aria-label={`复制 ${file.filename}`}
                       className="p-1.5 text-gray-500 hover:text-gray-900 rounded hover:bg-gray-100 cursor-pointer"
                     >
                       {copiedKey === file.filename ? (
@@ -579,7 +561,7 @@ export function AaGeometryView() {
                     <button
                       type="button"
                       onClick={() => downloadTextFile(file.filename, file.content)}
-                      aria-label={`Download ${file.filename}`}
+                      aria-label={`下载 ${file.filename}`}
                       className="p-1.5 text-gray-500 hover:text-gray-900 rounded hover:bg-gray-100 cursor-pointer"
                     >
                       <Download className="w-3.5 h-3.5" />

@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Download,
   FileArchive,
+  Lock,
   PackageOpen,
   RotateCcw,
   Search,
@@ -18,13 +19,20 @@ import {
   buildCplTrPayload,
   buildCplWordsPayload,
   createDefaultCustomI18n,
-  createEnglishCustomI18n,
   getOrigTrByteLimit,
   type CplCustomI18n,
   type CplWordKey,
   type ZipInspectResult,
   type ZipPatchResult,
 } from '../lib/zipPatcher';
+import {
+  I18N_STYLE_PRESETS,
+  exportCustomI18nJson,
+  parseCustomI18nJson,
+} from '../lib/i18nPresets';
+import { downloadTextFile } from '../utils/download';
+import { APP_SIGNATURE, SIGNATURE_FILE_PATH } from '../lib/signature';
+import type { CplStickConfig } from '../lib/cplConfig';
 import type { CicScreen } from '../lib/cicSimulator';
 
 export type WorkbenchSubTab = 'statuses' | 'words' | 'package';
@@ -56,6 +64,9 @@ interface CicZipWorkbenchPanelProps {
   onPreviewScreen: (screen: CicScreen, focusIndex?: number) => void;
   subTab: WorkbenchSubTab;
   onChangeSubTab: (tab: WorkbenchSubTab) => void;
+  cplStickConfig?: CplStickConfig;
+  cplStickFileCount?: number;
+  onOpenCarPlayStick?: () => void;
 }
 
 function formatBytes(bytes: number): string {
@@ -89,9 +100,37 @@ export function CicZipWorkbenchPanel({
   onPreviewScreen,
   subTab,
   onChangeSubTab,
+  cplStickConfig,
+  cplStickFileCount,
+  onOpenCarPlayStick,
 }: CicZipWorkbenchPanelProps) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [jsonMessage, setJsonMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleImportJson = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const imported = parseCustomI18nJson(text);
+      onClearPatchResult();
+      onChangeCustomI18n(imported);
+      setJsonMessage({ kind: 'ok', text: `已导入词条方案「${file.name}」` });
+    } catch (err) {
+      setJsonMessage({
+        kind: 'err',
+        text: `导入失败：${err instanceof Error ? err.message : '文件格式无效'}`,
+      });
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleExportJson = () => {
+    downloadTextFile('bmw-cic-i18n-preset.json', exportCustomI18nJson(customI18n));
+    setJsonMessage({ kind: 'ok', text: '已导出词条方案 JSON 备份' });
+  };
 
   const defaults = useMemo(() => createDefaultCustomI18n(), []);
   const wordsReport = useMemo(
@@ -261,14 +300,22 @@ export function CicZipWorkbenchPanel({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                onClearPatchResult();
-                onChangeCustomI18n(createEnglishCustomI18n());
-              }}
-              className="px-2.5 py-1.5 text-xs text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50 cursor-pointer"
+              onClick={handleExportJson}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 cursor-pointer"
             >
-              填入英文原版
+              <Download className="w-3 h-3" />
+              导出 JSON
             </button>
+            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 cursor-pointer">
+              <Upload className="w-3 h-3" />
+              导入 JSON
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => void handleImportJson(e)}
+                className="sr-only"
+              />
+            </label>
             <button
               type="button"
               onClick={onResetCustom}
@@ -278,6 +325,37 @@ export function CicZipWorkbenchPanel({
               恢复默认中文
             </button>
           </div>
+        </div>
+
+        {/* Style Presets Strip */}
+        <div className="px-4 sm:px-6 py-3 bg-gray-50/50 border-b border-gray-200 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-medium text-gray-500">文案风格预设：</span>
+            {I18N_STYLE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                title={preset.description}
+                onClick={() => {
+                  onClearPatchResult();
+                  onChangeCustomI18n(preset.build(customI18n));
+                  setJsonMessage({ kind: 'ok', text: `已应用「${preset.name}」预设，上方车机屏已即时更新` });
+                }}
+                className="px-2.5 py-1 text-xs rounded-md bg-white border border-gray-200 text-gray-700 hover:border-[#1C69D4] hover:text-[#1C69D4] cursor-pointer"
+              >
+                {preset.name}
+              </button>
+            ))}
+          </div>
+          {jsonMessage && (
+            <span
+              className={`text-[11px] font-medium ${
+                jsonMessage.kind === 'ok' ? 'text-green-700' : 'text-red-700'
+              }`}
+            >
+              {jsonMessage.text}
+            </span>
+          )}
         </div>
 
         {/* Tab 1: Unified Status Dictionary (Editable CarPlay kCplTr + Read-only AA Reference) */}
@@ -778,6 +856,48 @@ export function CicZipWorkbenchPanel({
                     </p>
                   </div>
                 </label>
+
+                {cplStickConfig && (
+                  <div className="p-3.5 rounded-lg border border-[#1C69D4]/25 bg-[#1C69D4]/[0.04] text-xs flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-gray-900">
+                        已自动同步打包 <span className="font-mono">CPLSET/</span>（{cplStickFileCount ?? 0} 个文件）
+                      </div>
+                      <p className="mt-0.5 text-gray-600 font-mono text-[11px] truncate">
+                        {cplStickConfig.name} · {cplStickConfig.maxFps}fps · {cplStickConfig.driveSide === 0 ? 'LHD' : 'RHD'} · 日志{cplStickConfig.logs ? '开' : '关'}{cplStickConfig.nosvs ? ' · nosvs' : ''}
+                      </p>
+                    </div>
+                    {onOpenCarPlayStick && (
+                      <button
+                        type="button"
+                        onClick={onOpenCarPlayStick}
+                        className="px-2.5 py-1.5 rounded-md border border-[#1C69D4]/30 bg-white text-[#1C69D4] hover:bg-[#1C69D4]/5 whitespace-nowrap cursor-pointer"
+                      >
+                        修改 U 盘配置
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  data-testid="locked-signature-box"
+                  className="p-3.5 rounded-lg border border-gray-200 bg-gray-100/80 text-xs flex items-center justify-between gap-3 select-none"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Lock className="w-4 h-4 shrink-0 mt-0.5 text-gray-500" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-gray-900">
+                        固定签名：<span className="tracking-wide">{APP_SIGNATURE}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-gray-600">
+                        已锁定，页面不可修改；每次导出 ZIP 都会自动写入 <span className="font-mono">{SIGNATURE_FILE_PATH}</span>。
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded bg-white border border-gray-200 text-[11px] font-medium text-gray-500 shrink-0">
+                    只读
+                  </span>
+                </div>
 
                 <div className="space-y-1.5">
                   <label htmlFor="output-zip-name" className="block text-xs font-semibold text-gray-900">

@@ -250,3 +250,34 @@ export function validateCplConfig(cfg: CplStickConfig): string[] {
   }
   return warnings;
 }
+
+const CPL_STICK_STORAGE_KEY = 'bmw-cic-mmi:cplset-config:v1';
+
+export function loadCplStickConfig(): CplStickConfig {
+  if (typeof window === 'undefined') return DEFAULT_CPL_CONFIG;
+  try {
+    const raw = window.localStorage.getItem(CPL_STICK_STORAGE_KEY);
+    if (!raw) return DEFAULT_CPL_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<CplStickConfig>;
+    return {
+      ...DEFAULT_CPL_CONFIG,
+      ...parsed,
+      buttons: {
+        ...DEFAULT_CPL_CONFIG.buttons,
+        ...(parsed.buttons && typeof parsed.buttons === 'object' ? parsed.buttons : {}),
+      },
+    };
+  } catch {
+    return DEFAULT_CPL_CONFIG;
+  }
+}
+
+export function saveCplStickConfig(cfg: CplStickConfig): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CPL_STICK_STORAGE_KEY, JSON.stringify(cfg));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+

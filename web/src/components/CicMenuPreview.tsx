@@ -10,6 +10,7 @@ import {
   Globe,
   Home,
   LayoutPanelLeft,
+  Lock,
   PackageOpen,
   Radio,
   RotateCcw,
@@ -53,6 +54,8 @@ import {
   type ZipPatchResult,
 } from '../lib/zipPatcher';
 import { CPL_STATUS_ENTRIES } from '../lib/cicI18nData';
+import { generateCplStickFiles, type CplStickConfig } from '../lib/cplConfig';
+import { APP_SIGNATURE } from '../lib/signature';
 import { downloadBinaryFile } from '../utils/download';
 import { CicZipWorkbenchPanel, type WorkbenchSubTab } from './CicZipWorkbenchPanel';
 
@@ -63,12 +66,16 @@ interface CicMenuPreviewProps {
   customI18n: CplCustomI18n;
   onChangeCustomI18n: (next: CplCustomI18n) => void;
   onResetCustom: () => void;
+  cplStickConfig: CplStickConfig;
+  onOpenCarPlayStick: () => void;
 }
 
 export function CicMenuPreview({
   customI18n,
   onChangeCustomI18n,
   onResetCustom,
+  cplStickConfig,
+  onOpenCarPlayStick,
 }: CicMenuPreviewProps) {
   const [sim, setSim] = useState<CicSimState>(INITIAL_CIC_STATE);
   const [dictSource, setDictSource] = useState<'carplay' | 'android-auto'>('carplay');
@@ -144,11 +151,13 @@ export function CicMenuPreview({
     }
   };
 
+  const cplStickFiles = useMemo(() => generateCplStickFiles(cplStickConfig), [cplStickConfig]);
+
   const handleBuildAndDownload = async (download: boolean) => {
     if (!inspect) return;
     setPacking(true);
     try {
-      const result = await patchZipPackage(inspect, customI18n, outputName);
+      const result = await patchZipPackage(inspect, customI18n, outputName, cplStickFiles);
       setPatchResult(result);
       setSubTab('package');
       if (download && result.errors.length === 0) {
@@ -755,7 +764,7 @@ export function CicMenuPreview({
           </span>
           {inspect && (
             <span className="text-gray-500 font-mono text-[11px]">
-              匹配 {inspect.trMatchedCount}/{inspect.trTotalCount} · 按键槽 {wordsReport.copiesFitted}/8
+              匹配 {inspect.trMatchedCount}/{inspect.trTotalCount} · 按键槽 {wordsReport.copiesFitted}/8 · 含 CPLSET ({cplStickFiles.length})
             </span>
           )}
           {overrideStats.total > 0 && (
@@ -763,6 +772,13 @@ export function CicMenuPreview({
               已自定义 {overrideStats.total} 项
             </span>
           )}
+          <span
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-100 border border-gray-200 text-gray-700 font-medium select-none"
+            title="固定签名，无法通过页面修改，导出 ZIP 时自动写入"
+          >
+            <Lock className="w-3 h-3 text-gray-500" />
+            {APP_SIGNATURE}
+          </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -849,6 +865,9 @@ export function CicMenuPreview({
         }}
         subTab={subTab}
         onChangeSubTab={setSubTab}
+        cplStickConfig={cplStickConfig}
+        cplStickFileCount={cplStickFiles.length}
+        onOpenCarPlayStick={onOpenCarPlayStick}
       />
     </div>
   );

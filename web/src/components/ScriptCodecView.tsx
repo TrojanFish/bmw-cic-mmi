@@ -37,17 +37,17 @@ export function ScriptCodecView() {
     const normalized = plainScript.replace(/\r\n/g, '\n');
     if (decoded === normalized) {
       setRoundTripStatus(
-        `Verified: ${encodedBytes.length} bytes encoded and decoded identically with seed 0x${CIC_PRNG_INITIAL_SEED.toString(16).toUpperCase().padStart(8, '0')}.`
+        `校验通过：${encodedBytes.length} 字节已使用种子 0x${CIC_PRNG_INITIAL_SEED.toString(16).toUpperCase().padStart(8, '0')} 完成往返加解密且完全一致。`,
       );
     } else {
-      setRoundTripStatus('Mismatch detected during round-trip verification.');
+      setRoundTripStatus('往返校验发现差异，请检查输入内容。');
     }
   };
 
   const handleDecodeFromHex = () => {
     setDecodeError(null);
     if (!hexInput.trim()) {
-      setDecodeError('Paste encoded copie_scr.sh hexadecimal bytes first.');
+      setDecodeError('请先粘贴已加密的 copie_scr.sh 十六进制字节。');
       return;
     }
     try {
@@ -55,9 +55,9 @@ export function ScriptCodecView() {
       const decoded = decodeScriptBytes(bytes);
       setPlainScript(decoded);
       setActivePresetId('custom');
-      setRoundTripStatus(`Decoded ${bytes.length} bytes from hex input into plaintext editor.`);
+      setRoundTripStatus(`已从十六进制输入解密 ${bytes.length} 字节到左侧明文编辑器。`);
     } catch (err) {
-      setDecodeError(err instanceof Error ? err.message : 'Invalid hexadecimal input.');
+      setDecodeError(err instanceof Error ? err.message : '十六进制格式无效。');
     }
   };
 
@@ -67,15 +67,14 @@ export function ScriptCodecView() {
     setDecodeError(null);
     const buf = await file.arrayBuffer();
     const bytes = new Uint8Array(buf);
-    // Heuristic: if it starts with "#!" it is plaintext; otherwise treat as encoded copie_scr.sh
     const looksPlain = bytes.length >= 2 && bytes[0] === 0x23 && bytes[1] === 0x21;
     if (looksPlain) {
       setPlainScript(new TextDecoder().decode(bytes));
-      setRoundTripStatus(`Loaded plaintext script "${file.name}" (${bytes.length} bytes).`);
+      setRoundTripStatus(`已载入明文脚本「${file.name}」（${bytes.length} 字节）。`);
     } else {
       const decoded = decodeScriptBytes(bytes);
       setPlainScript(decoded);
-      setRoundTripStatus(`Decoded binary "${file.name}" (${bytes.length} bytes) using CIC PRNG.`);
+      setRoundTripStatus(`已使用 CIC PRNG 解密二进制脚本「${file.name}」（${bytes.length} 字节）。`);
     }
     setActivePresetId('custom');
     e.target.value = '';
@@ -93,22 +92,21 @@ export function ScriptCodecView() {
 
   return (
     <div className="space-y-6">
-      {/* Intro & Presets */}
       <section className="bg-white border border-gray-200 rounded-lg p-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-gray-900">
-              BMW CIC <span className="font-mono">copie_scr.sh</span> Encoder &amp; Decoder
+              BMW CIC <span className="font-mono">copie_scr.sh</span> 脚本加解密工具
             </h2>
             <p className="mt-1 text-sm text-gray-600">
-              Byte-compatible port of <span className="font-mono text-gray-800">aa/tools/encdec_sh.py</span> (PRNG seed{' '}
-              <span className="font-mono text-gray-800">0x001BE3AC</span>, first word discarded). Encodes plaintext QNX{' '}
-              <span className="font-mono">ksh</span> scripts for USB boot execution or decodes existing sticks.
+              字节级移植自 <span className="font-mono text-gray-800">aa/tools/encdec_sh.py</span>（PRNG 初始种子{' '}
+              <span className="font-mono text-gray-800">0x001BE3AC</span>，丢弃首字）。可将明文 QNX{' '}
+              <span className="font-mono">ksh</span> 脚本加密为 U 盘启动脚本，或解密已有脚本。
             </p>
           </div>
           <label className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start md:self-auto">
             <Upload className="w-3.5 h-3.5" />
-            Load .sh File
+            载入 .sh 文件
             <input
               type="file"
               accept=".sh,.txt,application/octet-stream"
@@ -141,17 +139,15 @@ export function ScriptCodecView() {
         </div>
       </section>
 
-      {/* Main Codec Split */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Plaintext Editor */}
         <section className="lg:col-span-6 bg-white border border-gray-200 rounded-lg p-6 flex flex-col">
           <div className="flex items-center justify-between gap-2 mb-3">
             <div>
               <label htmlFor="plain-script-editor" className="text-sm font-semibold text-gray-900">
-                Plaintext Script (<span className="font-mono">copie_scr.plain.sh</span>)
+                明文脚本（<span className="font-mono">copie_scr.plain.sh</span>）
               </label>
               <p className="text-xs text-gray-500">
-                Line endings are automatically normalized to Unix LF (<span className="font-mono">\n</span>) before encoding.
+                加密前会自动将换行符规范化为 Unix LF（<span className="font-mono">\n</span>）。
               </p>
             </div>
             <button
@@ -160,7 +156,7 @@ export function ScriptCodecView() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              Save Plain
+              保存明文
             </button>
           </div>
 
@@ -179,7 +175,7 @@ export function ScriptCodecView() {
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500">
             <span className="font-mono tabular-nums">
-              {encodedBytes.length} bytes · {plainScript.split('\n').length} lines
+              {encodedBytes.length} 字节 · {plainScript.split('\n').length} 行
             </span>
             <button
               type="button"
@@ -187,7 +183,7 @@ export function ScriptCodecView() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1C69D4] hover:bg-[#1C69D4]/8 rounded-md transition-colors cursor-pointer"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />
-              Verify Round-Trip
+              往返加解密校验
             </button>
           </div>
 
@@ -201,16 +197,15 @@ export function ScriptCodecView() {
           )}
         </section>
 
-        {/* Encoded Output & Hex Decoder */}
         <section className="lg:col-span-6 bg-white border border-gray-200 rounded-lg p-6 flex flex-col justify-between gap-5">
           <div>
             <div className="flex items-start justify-between gap-3 mb-3">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-gray-900">
-                  Encoded Output (<span className="font-mono">copie_scr.sh</span>)
+                  加密输出（<span className="font-mono">copie_scr.sh</span>）
                 </h3>
                 <p className="text-xs text-gray-500">
-                  FAT32 USB root · XOR keystream preview
+                  置于 FAT32 U 盘根目录 · XOR 密钥流预览
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -220,7 +215,7 @@ export function ScriptCodecView() {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {copiedHex ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  {copiedHex ? 'Copied' : 'Copy Hex'}
+                  {copiedHex ? '已复制' : '复制 Hex'}
                 </button>
                 <button
                   type="button"
@@ -228,7 +223,7 @@ export function ScriptCodecView() {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-md hover:bg-[#1658B3] whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Download
+                  下载脚本
                 </button>
               </div>
             </div>
@@ -237,19 +232,18 @@ export function ScriptCodecView() {
               data-testid="codec-hexdump"
               className="p-4 rounded-lg bg-gray-900 text-gray-100 text-[11px] font-mono tabular-nums overflow-x-auto leading-relaxed max-h-[260px]"
             >
-              {hexDump || '(empty input)'}
+              {hexDump || '（输入为空）'}
             </pre>
           </div>
 
-          {/* Hex Decode tool */}
           <div className="pt-5 border-t border-gray-200">
             <label htmlFor="hex-decode-input" className="block text-xs font-semibold text-gray-900 mb-1">
-              Decode Hex Bytes to Plaintext
+              从十六进制字节解密为明文
             </label>
             <p className="text-xs text-gray-500 mb-2">
-              Paste raw hex from an encoded <span className="font-mono">copie_scr.sh</span> (e.g.{' '}
-              <span className="font-mono text-gray-700">c05e6668a1604fd5a417bf</span> decodes to{' '}
-              <span className="font-mono text-gray-700">#!/bin/ksh</span>).
+              粘贴已加密 <span className="font-mono">copie_scr.sh</span> 的 Hex 字节（例如{' '}
+              <span className="font-mono text-gray-700">c05e6668a1604fd5a417bf</span> 会解密为{' '}
+              <span className="font-mono text-gray-700">#!/bin/ksh</span>）。
             </p>
             <div className="flex gap-2">
               <input
@@ -260,7 +254,7 @@ export function ScriptCodecView() {
                   setHexInput(e.target.value);
                   setDecodeError(null);
                 }}
-                placeholder="Paste hex bytes (spaces ignored)..."
+                placeholder="粘贴十六进制字节（自动忽略空格）..."
                 className="flex-1 px-3 py-2 text-xs font-mono bg-white border border-gray-300 rounded-md text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1C69D4]/25 focus:border-[#1C69D4]"
               />
               <button
@@ -268,7 +262,7 @@ export function ScriptCodecView() {
                 onClick={handleDecodeFromHex}
                 className="px-3.5 py-2 text-xs font-medium text-white bg-gray-900 rounded-md hover:bg-gray-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Decode Hex
+                解密 Hex
               </button>
             </div>
             {decodeError && (
