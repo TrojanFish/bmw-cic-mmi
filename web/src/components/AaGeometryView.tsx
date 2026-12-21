@@ -12,9 +12,11 @@ import {
   generateAaStickFiles,
   type AaConfig,
 } from '../lib/aaGeometry';
+import { useUiLang } from '../lib/uiLang';
 import { downloadTextFile } from '../utils/download';
 
 export function AaGeometryView() {
+  const { t } = useUiLang();
   const [config, setConfig] = useState<AaConfig>(DEFAULT_AA_CONFIG);
   const [activePresetId, setActivePresetId] = useState<string>('normal');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -74,12 +76,17 @@ export function AaGeometryView() {
   return (
     <div className="space-y-6">
       {/* Preset selector bar */}
-      <section aria-label="画面几何预设" className="bg-white border border-gray-200 rounded-lg p-5">
+      <section aria-label={t('画面几何预设', 'Display Geometry Presets')} className="bg-white border border-gray-200 rounded-lg p-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-gray-900">显示与缩放预设</h2>
+            <h2 className="text-base font-semibold text-gray-900">
+              {t('显示与缩放预设', 'Display & Scaling Presets')}
+            </h2>
             <p className="mt-0.5 text-sm text-gray-600">
-              选择 AAPlugin 内置画面模式，或使用适合 E60 LCI 的 8:3 等比全屏方案。
+              {t(
+                '选择 AAPlugin 内置画面模式，或使用适合 E60 LCI 的 8:3 等比全屏方案。',
+                'Pick a built-in AAPlugin mode or the proportional 8:3 full-screen profile for E60 LCI.',
+              )}
             </p>
           </div>
           <button
@@ -88,7 +95,7 @@ export function AaGeometryView() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 self-start sm:self-auto cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            恢复默认
+            {t('恢复默认', 'Reset')}
           </button>
         </div>
 

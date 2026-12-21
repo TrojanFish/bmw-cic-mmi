@@ -16,6 +16,7 @@ export interface HmiMainBuild {
   carPlaySupported: boolean;
   androidAutoSupported: boolean;
   notes: string;
+  notesZh: string;
 }
 
 export const HMIMAIN_BUILDS: HmiMainBuild[] = [
@@ -28,6 +29,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'Early CIC HIGH release (DSP Sep 4 2009).',
+    notesZh: '早期 CIC HIGH 固件（2009 年 9 月 DSP 镜像）。',
   },
   {
     id: 'l6-1019c',
@@ -38,6 +40,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1009 branch.',
+    notesZh: 'L6 1009 分支固件。',
   },
   {
     id: 'l6-1023aj',
@@ -48,6 +51,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1009 branch.',
+    notesZh: 'L6 1009 分支固件。',
   },
   {
     id: 'l6-1023b',
@@ -58,6 +62,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'DSP 3.92 image.',
+    notesZh: 'DSP 3.92 镜像版本。',
   },
   {
     id: 'l6-1023bj',
@@ -68,6 +73,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1009 branch.',
+    notesZh: 'L6 1009 分支固件。',
   },
   {
     id: 'l6-1023c',
@@ -78,6 +84,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'DSP 4.01 image.',
+    notesZh: 'DSP 4.01 镜像版本。',
   },
   {
     id: 'l6-1048a',
@@ -88,6 +95,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: true,
     notes: 'CIC C16A (E9x LCI). Supported by CarPlay and Android Auto.',
+    notesZh: 'CIC C16A（E9x LCI），同时支持 CarPlay 与 Android Auto。',
   },
   {
     id: 'l6-1049a',
@@ -98,6 +106,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1103 branch.',
+    notesZh: 'L6 1103 分支固件。',
   },
   {
     id: 'l6-1121a',
@@ -108,6 +117,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: true,
     notes: 'CIC C1A (tested on E60 LCI). Supported by CarPlay and Android Auto.',
+    notesZh: 'CIC C1A（E60 LCI 实测），同时支持 CarPlay 与 Android Auto。',
   },
   {
     id: 'l6-1123b',
@@ -118,6 +128,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1107 branch.',
+    notesZh: 'L6 1107 分支固件。',
   },
   {
     id: 'l6-1123c',
@@ -128,6 +139,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1107 branch.',
+    notesZh: 'L6 1107 分支固件。',
   },
   {
     id: 'l6-1123i',
@@ -138,6 +150,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1107 branch.',
+    notesZh: 'L6 1107 分支固件。',
   },
   {
     id: 'l6-1123l',
@@ -148,6 +161,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1107 branch.',
+    notesZh: 'L6 1107 分支固件。',
   },
   {
     id: 'l6-1123q',
@@ -158,6 +172,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1107 branch.',
+    notesZh: 'L6 1107 分支固件。',
   },
   {
     id: 'l6-1123s',
@@ -168,6 +183,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1107 branch.',
+    notesZh: 'L6 1107 分支固件。',
   },
   {
     id: 'l6-1135a',
@@ -178,6 +194,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1203 branch.',
+    notesZh: 'L6 1203 分支固件。',
   },
   {
     id: 'l6-1143a',
@@ -188,6 +205,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1203 branch.',
+    notesZh: 'L6 1203 分支固件。',
   },
   {
     id: 'l6-1215a',
@@ -198,6 +216,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'L6 1203 branch.',
+    notesZh: 'L6 1203 分支固件。',
   },
   {
     id: 'l5-1121a',
@@ -208,6 +227,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'F-series L5 1107 build.',
+    notesZh: 'F 系 L5 1107 固件。',
   },
   {
     id: 'l5-1207a',
@@ -218,6 +238,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: true,
     androidAutoSupported: false,
     notes: 'F-series L5 1203 build.',
+    notesZh: 'F 系 L5 1203 固件。',
   },
   {
     id: 'e9x-9283417a',
@@ -228,6 +249,7 @@ export const HMIMAIN_BUILDS: HmiMainBuild[] = [
     carPlaySupported: false,
     androidAutoSupported: true,
     notes: 'Primary AAPlugin reference build tested on E9x (includes MMI language proxy addresses).',
+    notesZh: 'AAPlugin 主参考固件（E9x 实测，含 MMI 语言代理地址）。',
   },
 ];
 
@@ -268,7 +290,7 @@ export function filterHmiBuilds(
       return false;
     }
     if (q) {
-      const hay = `${b.buildName} ${b.releaseDate} ${b.dspImage} ${b.series} ${b.notes}`.toLowerCase();
+      const hay = `${b.buildName} ${b.releaseDate} ${b.dspImage} ${b.series} ${b.notes} ${b.notesZh}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -282,6 +304,7 @@ export interface CicCodingEntry {
   value: string;
   required: boolean;
   reason: string;
+  reasonZh: string;
 }
 
 export function getCicCodingChecklist(micWiring: MicWiring): CicCodingEntry[] {
@@ -291,12 +314,14 @@ export function getCicCodingChecklist(micWiring: MicWiring): CicCodingEntry[] {
       value: 'aktiv',
       required: true,
       reason: 'Required for HmiMain to load plugins (otherwise installed plugins do not appear in Multimedia).',
+      reasonZh: '必须启用，否则 HmiMain 不会加载插件，多媒体菜单中不显示 CarPlay / AA 入口。',
     },
     {
       parameter: 'SVS',
       value: 'aktiv',
       required: true,
       reason: 'Required for voice/call audio and microphone routing in CarPlay.',
+      reasonZh: 'CarPlay 语音、Siri 与通话音频/麦克风通道所需（未开通可改用 nosvs 安装包）。',
     },
     {
       parameter: 'MIC_OVER_MOST',
@@ -306,6 +331,10 @@ export function getCicCodingChecklist(micWiring: MicWiring): CicCodingEntry[] {
         micWiring === 'most'
           ? 'Microphone connects through Combox / TCU / ULF over the MOST fiber bus.'
           : 'Microphone is wired directly to the BMW CIC head unit quadlock.',
+      reasonZh:
+        micWiring === 'most'
+          ? '麦克风经 MOST 光纤总线连接至 Combox / TCU / ULF 模块。'
+          : '麦克风直接接入宝马 CIC 主机后部四方插头。',
     },
   ];
 }

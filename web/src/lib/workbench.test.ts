@@ -17,7 +17,9 @@ import {
   generateAaStickFiles,
 } from './aaGeometry';
 import {
+  CPL_BUTTON_PRESETS,
   DEFAULT_CPL_CONFIG,
+  buildStandaloneCplSetZip,
   generateCplStickFiles,
   serializeButtonsTxt,
   validateCplConfig,
@@ -235,7 +237,7 @@ test('all built-in i18n style presets fit binary byte limits without overflow', 
   const inspect = await inspectZipPackage(raw, 'cic_install-2026.12.16.zip');
   const base = createDefaultCustomI18n();
 
-  assert.equal(I18N_STYLE_PRESETS.length, 4);
+  assert.equal(I18N_STYLE_PRESETS.length, 5);
   for (const preset of I18N_STYLE_PRESETS) {
     const cfg = preset.build(base);
     const wordsPayload = buildCplWordsPayload(cfg.words);
@@ -298,4 +300,27 @@ test('patchZipPackage bundles CPLSET config files and removes stale toggle flags
   assert.ok(result.fileReports.some((r) => r.path === 'CPLSET/*' && r.status === 'patched'));
 });
 
+test('buildStandaloneCplSetZip packages CPLSET files and button presets stay valid', async () => {
+  for (const preset of CPL_BUTTON_PRESETS) {
+    const warnings = validateCplConfig({ ...DEFAULT_CPL_CONFIG, buttons: preset.buttons }, 'zh');
+    assert.equal(warnings.length, 0, `${preset.id} produced warnings: ${warnings.join('; ')}`);
+  }
 
+  const zipBytes = await buildStandaloneCplSetZip({
+    ...DEFAULT_CPL_CONFIG,
+    nosvs: true,
+    driveSide: 1,
+    maxFps: 24,
+  });
+  const loaded = await JSZip.loadAsync(zipBytes);
+  assert.ok(loaded.file('CPLSET/buttons.txt'));
+  assert.ok(loaded.file('CPLSET/nosvs.on'));
+  assert.equal(await loaded.file('CPLSET/drive.txt')!.async('text'), '1\n');
+  assert.equal(await loaded.file('CPLSET/maxfps.txt')!.async('text'), '24\n');
+});
+
+test('built-in nosvs ZIP package inspects cleanly with matching entries', async () => {
+  const raw = fs.readFileSync('cic_install-2026.12.16-nosvs.zip');
+  const inspect = await inspectZipPackage(raw, 'cic_install-2026.12.16-nosvs.zip');
+  assert.equal(inspect.trMatchedCount, inspect.trTotalCount);
+});

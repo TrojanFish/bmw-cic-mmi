@@ -40,7 +40,10 @@ import {
 import type { CplStickConfig } from '../lib/cplConfig';
 import type { CicScreen } from '../lib/cicSimulator';
 
+import { useUiLang } from '../lib/uiLang';
+
 export type WorkbenchSubTab = 'statuses' | 'words' | 'package';
+export type BuiltinZipVariant = 'standard' | 'nosvs';
 type StatusFilter = 'all' | 'modified' | 'placeholder' | 'partial' | 'overflow';
 
 interface CicZipWorkbenchPanelProps {
@@ -54,7 +57,8 @@ interface CicZipWorkbenchPanelProps {
   patchResult: ZipPatchResult | null;
   outputName: string;
   onChangeOutputName: (name: string) => void;
-  onLoadBuiltinZip: () => void;
+  builtinVariant: BuiltinZipVariant;
+  onLoadBuiltinZip: (variant?: BuiltinZipVariant) => void;
   onUploadZip: (e: ChangeEvent<HTMLInputElement>) => void;
   onBuildAndDownload: (download: boolean) => void;
   onClearPatchResult: () => void;
@@ -91,6 +95,7 @@ export function CicZipWorkbenchPanel({
   patchResult,
   outputName,
   onChangeOutputName,
+  builtinVariant,
   onLoadBuiltinZip,
   onUploadZip,
   onBuildAndDownload,
@@ -109,6 +114,7 @@ export function CicZipWorkbenchPanel({
   cplStickFileCount,
   onOpenCarPlayStick,
 }: CicZipWorkbenchPanelProps) {
+  const { t } = useUiLang();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [jsonMessage, setJsonMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -823,16 +829,35 @@ export function CicZipWorkbenchPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={onLoadBuiltinZip}
+                    onClick={() => onLoadBuiltinZip('standard')}
                     disabled={loadingZip}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border rounded-lg disabled:opacity-50 cursor-pointer ${
+                      builtinVariant === 'standard'
+                        ? 'border-[#1C69D4] text-[#1C69D4] bg-[#1C69D4]/5'
+                        : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+                    }`}
                   >
                     <PackageOpen className="w-3.5 h-3.5" />
-                    {loadingZip ? '解析中...' : '重载内置 2026.12.16'}
+                    {loadingZip
+                      ? t('解析中...', 'Loading...')
+                      : t('内置标准版', 'Built-in Standard')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onLoadBuiltinZip('nosvs')}
+                    disabled={loadingZip}
+                    className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border rounded-lg disabled:opacity-50 cursor-pointer ${
+                      builtinVariant === 'nosvs'
+                        ? 'border-[#1C69D4] text-[#1C69D4] bg-[#1C69D4]/5'
+                        : 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50'
+                    }`}
+                  >
+                    <PackageOpen className="w-3.5 h-3.5" />
+                    {t('内置无 SVS 版', 'Built-in No-SVS')}
                   </button>
                   <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 cursor-pointer">
                     <Upload className="w-3.5 h-3.5" />
-                    上传本地 ZIP
+                    {t('上传本地 ZIP', 'Upload Local ZIP')}
                     <input
                       type="file"
                       accept=".zip,application/zip"

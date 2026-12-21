@@ -13,7 +13,6 @@ import {
   Home,
   LayoutPanelLeft,
   Lock,
-  PackageOpen,
   Radio,
   RotateCcw,
   RotateCw,
@@ -59,10 +58,19 @@ import { CPL_STATUS_ENTRIES } from '../lib/cicI18nData';
 import { generateCplStickFiles, type CplStickConfig } from '../lib/cplConfig';
 import { APP_SIGNATURE } from '../lib/signature';
 import { downloadBinaryFile } from '../utils/download';
-import { CicZipWorkbenchPanel, type WorkbenchSubTab } from './CicZipWorkbenchPanel';
+import { useUiLang } from '../lib/uiLang';
+import { CicZipWorkbenchPanel, type BuiltinZipVariant, type WorkbenchSubTab } from './CicZipWorkbenchPanel';
 
-const BUILTIN_ZIP_URL = '/cic_install-2026.12.16.zip';
-const BUILTIN_ZIP_NAME = 'cic_install-2026.12.16.zip';
+const BUILTIN_ZIPS: Record<BuiltinZipVariant, { name: string; url: string }> = {
+  standard: {
+    name: 'cic_install-2026.12.16.zip',
+    url: '/cic_install-2026.12.16.zip',
+  },
+  nosvs: {
+    name: 'cic_install-2026.12.16-nosvs.zip',
+    url: '/cic_install-2026.12.16-nosvs.zip',
+  },
+};
 
 interface CicMenuPreviewProps {
   customI18n: CplCustomI18n;
@@ -79,9 +87,11 @@ export function CicMenuPreview({
   cplStickConfig,
   onOpenCarPlayStick,
 }: CicMenuPreviewProps) {
+  const { t } = useUiLang();
   const [sim, setSim] = useState<CicSimState>(INITIAL_CIC_STATE);
   const [dictSource, setDictSource] = useState<'carplay' | 'android-auto'>('carplay');
   const [subTab, setSubTab] = useState<WorkbenchSubTab>('statuses');
+  const [builtinVariant, setBuiltinVariant] = useState<BuiltinZipVariant>('standard');
   const workbenchRef = useRef<HTMLDivElement | null>(null);
 
   const jumpToWorkbench = (tab: WorkbenchSubTab) => {
@@ -113,20 +123,25 @@ export function CicMenuPreview({
     return false;
   }, [wordsReport.overflow, inspect, customI18n.statuses]);
 
-  const loadBuiltinZip = async () => {
+  const loadBuiltinZip = async (variant: BuiltinZipVariant = builtinVariant) => {
+    const target = BUILTIN_ZIPS[variant];
+    setBuiltinVariant(variant);
     setLoadingZip(true);
     setLoadError(null);
     setPatchResult(null);
     try {
-      const resp = await fetch(BUILTIN_ZIP_URL);
+      const resp = await fetch(target.url);
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const buf = await resp.arrayBuffer();
-      const parsed = await inspectZipPackage(buf, BUILTIN_ZIP_NAME);
+      const parsed = await inspectZipPackage(buf, target.name);
       setInspect(parsed);
       setOutputName(suggestPatchedZipName(parsed.filename));
     } catch (err) {
       setLoadError(
-        `未能自动载入内置 ${BUILTIN_ZIP_NAME}（${err instanceof Error ? err.message : '读取失败'}），请点击「上传 ZIP」手动选择。`,
+        t(
+          `未能自动载入内置 ${target.name}（${err instanceof Error ? err.message : '读取失败'}），请点击「上传新 ZIP」手动选择。`,
+          `Could not auto-load built-in ${target.name} (${err instanceof Error ? err.message : 'fetch failed'}). Please upload a ZIP manually.`,
+        ),
       );
     } finally {
       setLoadingZip(false);
@@ -134,7 +149,7 @@ export function CicMenuPreview({
   };
 
   useEffect(() => {
-    void loadBuiltinZip();
+    void loadBuiltinZip('standard');
   }, []);
 
   const handleUploadZip = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -296,7 +311,7 @@ export function CicMenuPreview({
           <div className="flex flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] whitespace-nowrap cursor-pointer">
               <Upload className="w-3.5 h-3.5" />
-              上传新 ZIP
+              {t('上传新 ZIP', 'Upload ZIP')}
               <input
                 type="file"
                 accept=".zip,application/zip"
@@ -304,15 +319,36 @@ export function CicMenuPreview({
                 className="sr-only"
               />
             </label>
-            <button
-              type="button"
-              onClick={() => void loadBuiltinZip()}
-              disabled={loadingZip}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 whitespace-nowrap cursor-pointer"
+            <div
+              role="group"
+              aria-label={t('选择内置安装包版本', 'Built-in package variant')}
+              className="inline-flex items-center p-0.5 bg-gray-100 border border-gray-200 rounded-lg"
             >
-              <PackageOpen className="w-3.5 h-3.5" />
-              用内置包
-            </button>
+              <button
+                type="button"
+                onClick={() => void loadBuiltinZip('standard')}
+                disabled={loadingZip}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer ${
+                  builtinVariant === 'standard' && inspect?.filename === BUILTIN_ZIPS.standard.name
+                    ? 'bg-white text-[#1C69D4] shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {t('标准版', 'Standard')}
+              </button>
+              <button
+                type="button"
+                onClick={() => void loadBuiltinZip('nosvs')}
+                disabled={loadingZip}
+                className={`px-2 py-1 text-[11px] font-medium rounded-md transition-colors whitespace-nowrap disabled:opacity-50 cursor-pointer ${
+                  builtinVariant === 'nosvs' && inspect?.filename === BUILTIN_ZIPS.nosvs.name
+                    ? 'bg-white text-[#1C69D4] shadow-xs'
+                    : 'text-gray-600 hover:text-gray-900'
+                }`}
+              >
+                {t('无 SVS', 'No-SVS')}
+              </button>
+            </div>
           </div>
         </div>
 
@@ -943,7 +979,8 @@ export function CicMenuPreview({
         patchResult={patchResult}
         outputName={outputName}
         onChangeOutputName={setOutputName}
-        onLoadBuiltinZip={() => void loadBuiltinZip()}
+        builtinVariant={builtinVariant}
+        onLoadBuiltinZip={(variant) => void loadBuiltinZip(variant)}
         onUploadZip={(e) => void handleUploadZip(e)}
         onBuildAndDownload={(dl) => void handleBuildAndDownload(dl)}
         onClearPatchResult={() => setPatchResult(null)}

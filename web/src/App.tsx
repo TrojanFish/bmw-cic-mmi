@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import {
   ChevronDown,
   Cpu,
   FileCode2,
+  Languages,
   Lock,
   Menu,
   Monitor,
@@ -11,10 +12,6 @@ import {
   X,
 } from 'lucide-react';
 import { CicMenuPreview } from './components/CicMenuPreview';
-import { CompatibilityView } from './components/CompatibilityView';
-import { AaGeometryView } from './components/AaGeometryView';
-import { CarPlayStickView } from './components/CarPlayStickView';
-import { ScriptCodecView } from './components/ScriptCodecView';
 import {
   clearCustomI18nDraft,
   createDefaultCustomI18n,
@@ -28,37 +25,63 @@ import {
   type CplStickConfig,
 } from './lib/cplConfig';
 import { APP_SIGNATURE } from './lib/signature';
+import { UiLangProvider, useUiLang } from './lib/uiLang';
+
+const CompatibilityView = lazy(() =>
+  import('./components/CompatibilityView').then((m) => ({ default: m.CompatibilityView })),
+);
+const AaGeometryView = lazy(() =>
+  import('./components/AaGeometryView').then((m) => ({ default: m.AaGeometryView })),
+);
+const CarPlayStickView = lazy(() =>
+  import('./components/CarPlayStickView').then((m) => ({ default: m.CarPlayStickView })),
+);
+const ScriptCodecView = lazy(() =>
+  import('./components/ScriptCodecView').then((m) => ({ default: m.ScriptCodecView })),
+);
 
 type WorkbenchTab = 'cic-preview' | 'compatibility' | 'android-auto' | 'carplay' | 'codec';
 
 interface NavItem {
   id: WorkbenchTab;
-  label: string;
-  breadcrumb: string;
-  subtitle: string;
+  labelZh: string;
+  labelEn: string;
+  breadcrumbZh: string;
+  breadcrumbEn: string;
+  subtitleZh: string;
+  subtitleEn: string;
   icon: typeof Cpu;
 }
 
 const PRIMARY_NAV_ITEMS: NavItem[] = [
   {
     id: 'cic-preview',
-    label: '车机预览与汉化',
-    breadcrumb: 'BMW CIC 车机预览与汉化打包',
-    subtitle: '模拟宝马 CIC HIGH (1280×480) 原厂 iDrive 界面，直接在屏下客制化词条并打包汉化版 cic_install-*.zip。',
+    labelZh: '车机预览与汉化',
+    labelEn: 'Preview & Patcher',
+    breadcrumbZh: 'BMW CIC 车机预览与汉化打包',
+    breadcrumbEn: 'BMW CIC Preview & ZIP Patcher',
+    subtitleZh: '模拟宝马 CIC HIGH (1280×480) 原厂 iDrive 界面，直接在屏下客制化词条并打包汉化版 cic_install-*.zip。',
+    subtitleEn: 'Simulate the BMW CIC HIGH (1280×480) iDrive menu, customize strings live, and build patched cic_install-*.zip packages.',
     icon: Tv,
   },
   {
     id: 'carplay',
-    label: 'CarPlay U盘配置',
-    breadcrumb: 'CarPlay CPLSET U 盘配置生成',
-    subtitle: '配置 iDrive / 方向盘按键映射、帧率上限以及开关文件，自动同步打入汉化 ZIP。',
+    labelZh: 'CarPlay U盘配置',
+    labelEn: 'CarPlay USB Config',
+    breadcrumbZh: 'CarPlay CPLSET U 盘配置生成',
+    breadcrumbEn: 'CarPlay CPLSET USB Configuration',
+    subtitleZh: '配置 iDrive / 方向盘按键映射、帧率上限以及开关文件，支持单独导出 CPLSET.zip 或同步打入汉化 ZIP。',
+    subtitleEn: 'Configure iDrive and steering-wheel bindings, max FPS, and switches. Export CPLSET.zip or bundle into the patched ZIP.',
     icon: Sliders,
   },
   {
     id: 'compatibility',
-    label: '固件兼容与刷写',
-    breadcrumb: 'HmiMain 固件兼容与编码清单',
-    subtitle: '查看支持的 HmiMain 固件版本、DM642 DSP 镜像及 CIC 必备编码（REMOTE_HMI / SVS）。',
+    labelZh: '固件兼容与刷写',
+    labelEn: 'Compatibility & Coding',
+    breadcrumbZh: 'HmiMain 固件兼容与编码清单',
+    breadcrumbEn: 'HmiMain Compatibility & Coding',
+    subtitleZh: '查看支持的 HmiMain 固件版本、DM642 DSP 镜像及 CIC 必备编码（REMOTE_HMI / SVS）。',
+    subtitleEn: 'Browse supported HmiMain builds, DM642 DSP images, and required CIC coding (REMOTE_HMI / SVS).',
     icon: Cpu,
   },
 ];
@@ -66,23 +89,30 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
 const ADVANCED_NAV_ITEMS: NavItem[] = [
   {
     id: 'android-auto',
-    label: 'Android Auto 画面',
-    breadcrumb: 'Android Auto 画面几何模拟',
-    subtitle: '仅适用于 Android Auto：模拟 1280×480 宽屏缩放比例并生成 geom.txt、video.txt 与 vlead_ms.txt。',
+    labelZh: 'Android Auto 画面',
+    labelEn: 'AA Display Geometry',
+    breadcrumbZh: 'Android Auto 画面几何模拟',
+    breadcrumbEn: 'Android Auto Display Geometry',
+    subtitleZh: '仅适用于 Android Auto：模拟 1280×480 宽屏缩放比例并生成 geom.txt、video.txt 与 vlead_ms.txt。',
+    subtitleEn: 'Android Auto only: simulate 1280×480 scaling and generate geom.txt, video.txt, and vlead_ms.txt.',
     icon: Monitor,
   },
   {
     id: 'codec',
-    label: '脚本加解密',
-    breadcrumb: 'CIC copie_scr.sh 加解密工具',
-    subtitle: '仅进阶排障使用：加密明文 ksh 安装脚本或解密 CIC U 盘启动脚本（PRNG 0x001BE3AC）。',
+    labelZh: '脚本加解密',
+    labelEn: 'Script Codec',
+    breadcrumbZh: 'CIC copie_scr.sh 加解密工具',
+    breadcrumbEn: 'CIC copie_scr.sh Codec',
+    subtitleZh: '仅进阶排障使用：加密明文 ksh 安装脚本或解密 CIC U 盘启动脚本（PRNG 0x001BE3AC）。',
+    subtitleEn: 'Advanced troubleshooting: encode plaintext ksh scripts or decode CIC USB boot scripts (PRNG 0x001BE3AC).',
     icon: FileCode2,
   },
 ];
 
 const ALL_NAV_ITEMS: NavItem[] = [...PRIMARY_NAV_ITEMS, ...ADVANCED_NAV_ITEMS];
 
-export function App() {
+function WorkbenchShell() {
+  const { lang, toggleLang, t } = useUiLang();
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('cic-preview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -126,7 +156,7 @@ export function App() {
 
       {/* Left Sidebar Navigation */}
       <aside
-        aria-label="工作台导航"
+        aria-label={t('工作台导航', 'Workbench navigation')}
         className={`fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col justify-between transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:shrink-0 lg:translate-x-0 ${
           mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
@@ -139,7 +169,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setMobileNavOpen(false)}
-              aria-label="关闭导航菜单"
+              aria-label={t('关闭导航菜单', 'Close navigation menu')}
               className="p-1.5 text-gray-500 hover:text-gray-900 rounded-md lg:hidden cursor-pointer"
             >
               <X className="w-5 h-5" />
@@ -163,7 +193,7 @@ export function App() {
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{lang === 'en' ? item.labelEn : item.labelZh}</span>
                 </button>
               );
             })}
@@ -175,7 +205,7 @@ export function App() {
                 aria-expanded={advancedOpen || isAdvancedActive}
                 className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-800 transition-colors cursor-pointer"
               >
-                <span>高级工具</span>
+                <span>{t('高级工具', 'Advanced Tools')}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform duration-150 ${
                     advancedOpen || isAdvancedActive ? 'rotate-180' : ''
@@ -201,7 +231,9 @@ export function App() {
                         }`}
                       >
                         <Icon className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate">
+                          {lang === 'en' ? item.labelEn : item.labelZh}
+                        </span>
                       </button>
                     );
                   })}
@@ -216,17 +248,22 @@ export function App() {
           <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-gray-100 border border-gray-200 text-gray-800 select-none">
             <span className="inline-flex items-center gap-1.5 text-[11px] text-gray-500">
               <Lock className="w-3 h-3 shrink-0 text-gray-500" />
-              固定签名
+              {t('固定签名', 'Signature')}
             </span>
             <span className="font-semibold text-xs tracking-wide">{APP_SIGNATURE}</span>
           </div>
-          <div className="font-medium text-gray-700">当前源码版本</div>
+          <div className="font-medium text-gray-700">{t('当前源码版本', 'Source Versions')}</div>
           <p className="leading-relaxed">
             CarPlay <span className="font-mono text-gray-700">2026.12.16</span> (#17) · Android Auto{' '}
-            <span className="font-mono text-gray-700">1.1.2</span>，均已完成简体中文汉化。
+            <span className="font-mono text-gray-700">1.1.2</span>
+            {t('，均已完成简体中文汉化。', ', localized for Chinese CIC.')}
           </p>
           <p className="text-[11px] text-gray-400">
-            车机原生源码保留在 <span className="font-mono">aa/</span>、<span className="font-mono">cpl/</span>、<span className="font-mono">com/</span>，网页代码隔离在 <span className="font-mono">web/</span>。
+            {t('车机原生源码保留在 ', 'Native sources stay in ')}
+            <span className="font-mono">aa/</span>、<span className="font-mono">cpl/</span>、
+            <span className="font-mono">com/</span>
+            {t('，网页代码隔离在 ', '; web app in ')}
+            <span className="font-mono">web/</span>.
           </p>
         </div>
       </aside>
@@ -239,7 +276,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              aria-label="打开导航菜单"
+              aria-label={t('打开导航菜单', 'Open navigation menu')}
               className="p-2 -ml-2 text-gray-600 hover:text-gray-900 rounded-md lg:hidden cursor-pointer"
             >
               <Menu className="w-5 h-5" />
@@ -247,18 +284,30 @@ export function App() {
             <div className="flex items-center gap-2 text-sm min-w-0 truncate">
               <span className="text-gray-500 whitespace-nowrap hidden sm:inline">BMW CIC MMI</span>
               <span className="text-gray-300 hidden sm:inline" aria-hidden="true">/</span>
-              <span className="font-semibold text-gray-900 truncate">{currentNav.breadcrumb}</span>
+              <span className="font-semibold text-gray-900 truncate">
+                {lang === 'en' ? currentNav.breadcrumbEn : currentNav.breadcrumbZh}
+              </span>
             </div>
           </div>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleLang}
+              aria-label={t('切换为英文界面', 'Switch to Chinese UI')}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Languages className="w-3.5 h-3.5" />
+              <span>{lang === 'zh' ? 'EN' : '中文'}</span>
+            </button>
+
             {activeTab !== 'cic-preview' ? (
               <button
                 type="button"
                 onClick={() => handleSelectTab('cic-preview')}
                 className="px-4 py-2 text-xs font-medium text-white bg-[#1C69D4] rounded-lg hover:bg-[#1658B3] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                返回车机预览
+                {t('返回车机预览', 'Back to Preview')}
               </button>
             ) : (
               <button
@@ -266,7 +315,7 @@ export function App() {
                 onClick={() => handleSelectTab('carplay')}
                 className="px-4 py-2 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                生成 U 盘配置
+                {t('生成 U 盘配置', 'USB Config')}
               </button>
             )}
           </div>
@@ -276,9 +325,11 @@ export function App() {
         <main className="flex-1 px-4 sm:px-8 py-6 max-w-[1320px] w-full mx-auto">
           <div className="mb-6">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-              {currentNav.breadcrumb}
+              {lang === 'en' ? currentNav.breadcrumbEn : currentNav.breadcrumbZh}
             </h1>
-            <p className="mt-1 text-sm text-gray-600">{currentNav.subtitle}</p>
+            <p className="mt-1 text-sm text-gray-600">
+              {lang === 'en' ? currentNav.subtitleEn : currentNav.subtitleZh}
+            </p>
           </div>
 
           {activeTab === 'cic-preview' && (
@@ -290,19 +341,38 @@ export function App() {
               onOpenCarPlayStick={() => handleSelectTab('carplay')}
             />
           )}
-          {activeTab === 'compatibility' && <CompatibilityView />}
-          {activeTab === 'android-auto' && <AaGeometryView />}
-          {activeTab === 'carplay' && (
-            <CarPlayStickView
-              config={cplStickConfig}
-              onChangeConfig={setCplStickConfig}
-              onOpenZipPacker={() => handleSelectTab('cic-preview')}
-            />
+
+          {activeTab !== 'cic-preview' && (
+            <Suspense
+              fallback={
+                <div className="bg-white border border-gray-200 rounded-lg p-12 text-center text-sm text-gray-500">
+                  {t('正在加载模块...', 'Loading module...')}
+                </div>
+              }
+            >
+              {activeTab === 'compatibility' && <CompatibilityView />}
+              {activeTab === 'android-auto' && <AaGeometryView />}
+              {activeTab === 'carplay' && (
+                <CarPlayStickView
+                  config={cplStickConfig}
+                  onChangeConfig={setCplStickConfig}
+                  onOpenZipPacker={() => handleSelectTab('cic-preview')}
+                />
+              )}
+              {activeTab === 'codec' && <ScriptCodecView />}
+            </Suspense>
           )}
-          {activeTab === 'codec' && <ScriptCodecView />}
         </main>
       </div>
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <UiLangProvider>
+      <WorkbenchShell />
+    </UiLangProvider>
   );
 }
 

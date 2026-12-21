@@ -9,9 +9,11 @@ import {
   formatHexDump,
   hexToBytes,
 } from '../lib/encdec';
+import { useUiLang } from '../lib/uiLang';
 import { downloadBinaryFile, downloadTextFile } from '../utils/download';
 
 export function ScriptCodecView() {
+  const { t } = useUiLang();
   const [plainScript, setPlainScript] = useState<string>(SCRIPT_PRESETS[0].content);
   const [activePresetId, setActivePresetId] = useState<string>(SCRIPT_PRESETS[0].id);
   const [hexInput, setHexInput] = useState<string>('');
@@ -37,17 +39,22 @@ export function ScriptCodecView() {
     const normalized = plainScript.replace(/\r\n/g, '\n');
     if (decoded === normalized) {
       setRoundTripStatus(
-        `校验通过：${encodedBytes.length} 字节已使用种子 0x${CIC_PRNG_INITIAL_SEED.toString(16).toUpperCase().padStart(8, '0')} 完成往返加解密且完全一致。`,
+        t(
+          `校验通过：${encodedBytes.length} 字节已使用种子 0x${CIC_PRNG_INITIAL_SEED.toString(16).toUpperCase().padStart(8, '0')} 完成往返加解密且完全一致。`,
+          `Verified: ${encodedBytes.length} bytes round-tripped identically with seed 0x${CIC_PRNG_INITIAL_SEED.toString(16).toUpperCase().padStart(8, '0')}.`,
+        ),
       );
     } else {
-      setRoundTripStatus('往返校验发现差异，请检查输入内容。');
+      setRoundTripStatus(
+        t('往返校验发现差异，请检查输入内容。', 'Round-trip mismatch detected; please check input.'),
+      );
     }
   };
 
   const handleDecodeFromHex = () => {
     setDecodeError(null);
     if (!hexInput.trim()) {
-      setDecodeError('请先粘贴已加密的 copie_scr.sh 十六进制字节。');
+      setDecodeError(t('请先粘贴已加密的 copie_scr.sh 十六进制字节。', 'Paste encrypted copie_scr.sh hex bytes first.'));
       return;
     }
     try {
@@ -55,9 +62,14 @@ export function ScriptCodecView() {
       const decoded = decodeScriptBytes(bytes);
       setPlainScript(decoded);
       setActivePresetId('custom');
-      setRoundTripStatus(`已从十六进制输入解密 ${bytes.length} 字节到左侧明文编辑器。`);
+      setRoundTripStatus(
+        t(
+          `已从十六进制输入解密 ${bytes.length} 字节到左侧明文编辑器。`,
+          `Decoded ${bytes.length} bytes from hex into the plaintext editor.`,
+        ),
+      );
     } catch (err) {
-      setDecodeError(err instanceof Error ? err.message : '十六进制格式无效。');
+      setDecodeError(err instanceof Error ? err.message : t('十六进制格式无效。', 'Invalid hex input.'));
     }
   };
 
@@ -70,11 +82,21 @@ export function ScriptCodecView() {
     const looksPlain = bytes.length >= 2 && bytes[0] === 0x23 && bytes[1] === 0x21;
     if (looksPlain) {
       setPlainScript(new TextDecoder().decode(bytes));
-      setRoundTripStatus(`已载入明文脚本「${file.name}」（${bytes.length} 字节）。`);
+      setRoundTripStatus(
+        t(
+          `已载入明文脚本「${file.name}」（${bytes.length} 字节）。`,
+          `Loaded plaintext script "${file.name}" (${bytes.length} bytes).`,
+        ),
+      );
     } else {
       const decoded = decodeScriptBytes(bytes);
       setPlainScript(decoded);
-      setRoundTripStatus(`已使用 CIC PRNG 解密二进制脚本「${file.name}」（${bytes.length} 字节）。`);
+      setRoundTripStatus(
+        t(
+          `已使用 CIC PRNG 解密二进制脚本「${file.name}」（${bytes.length} 字节）。`,
+          `Decoded binary script "${file.name}" (${bytes.length} bytes) with CIC PRNG.`,
+        ),
+      );
     }
     setActivePresetId('custom');
     e.target.value = '';
@@ -96,7 +118,8 @@ export function ScriptCodecView() {
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-gray-900">
-              BMW CIC <span className="font-mono">copie_scr.sh</span> 脚本加解密工具
+              BMW CIC <span className="font-mono">copie_scr.sh</span>{' '}
+              {t('脚本加解密工具', 'Script Codec')}
             </h2>
             <p className="mt-1 text-sm text-gray-600">
               字节级移植自 <span className="font-mono text-gray-800">aa/tools/encdec_sh.py</span>（PRNG 初始种子{' '}
